@@ -1,0 +1,5 @@
+includes/config.php
+submission/*.zip
+.DS_Store
+__pycache__/
+docs/cv.txt

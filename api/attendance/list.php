@@ -1,0 +1,20 @@
+<?php
+require_once __DIR__ . '/../../includes/response.php';
+require_once __DIR__ . '/../../includes/db.php';
+require_once __DIR__ . '/../../includes/auth.php';
+// GET {session_id} -> attendance of one session (uses fn_minutes_late)
+// Only the session's owner or an admin (fn_can_manage_session).
+$me = require_role('admin', 'instructor');
+$sid = int_in('session_id');
+require_session_access($me, $sid);
+$st = db()->prepare("SELECT a.attendance_id, a.student_id, s.student_name, a.date,
+        to_char(a.time_in,'HH24:MI:SS') AS time_in, to_char(a.time_out,'HH24:MI:SS') AS time_out,
+        a.status, fn_minutes_late(sch.start_time, a.time_in) AS minutes_late, sch.subject_name
+    FROM attendance a
+    JOIN student s        ON s.student_id = a.student_id
+    JOIN class_session cs ON cs.session_id = a.session_id
+    JOIN schedule sch     ON sch.schedule_id = cs.schedule_id
+    WHERE a.session_id = ?
+    ORDER BY a.time_in NULLS LAST, s.student_name");
+$st->execute([$sid]);
+json_ok($st->fetchAll());

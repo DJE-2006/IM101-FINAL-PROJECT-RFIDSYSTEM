@@ -1,0 +1,1175 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>IM101_PRXSolid_Documentation</title><style>
+@page { size: 8.5in 11in; margin: 1in; }
+body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #000; }
+h1 { font-size: 15pt; margin: 0 0 8pt; page-break-before: always; border-bottom: 1px solid #000; }
+h2 { font-size: 13pt; margin: 14pt 0 4pt; }
+h3 { font-size: 11.5pt; margin: 10pt 0 2pt; }
+p { margin: 0 0 6pt; text-align: justify; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: 10pt; }
+pre { font-family: Consolas, 'Courier New', monospace; font-size: 10pt; line-height: 1.25;
+      border: 1px solid #999; padding: 6pt; white-space: pre-wrap; word-break: break-word; margin: 4pt 0 8pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+table.grid th, table.grid td { border: 1px solid #000; padding: 2pt 5pt; vertical-align: top; font-size: 10pt; line-height: 1.3; }
+table.grid th { background: #e6e6e6; text-align: left; }
+figure { margin: 6pt 0 12pt; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%; max-height: 4.6in; border: 1px solid #999; }
+figcaption { font-size: 10pt; font-style: italic; margin-top: 3pt; }
+.cover { text-align: center; padding-top: 1.2in; }
+.cv-sys { font-size: 16pt; font-weight: bold; margin-bottom: 24pt; }
+.cover-t { width: 85%; margin: 0 auto; }
+.cover-t th { text-align: left; width: 34%; padding: 6pt; vertical-align: top; border-bottom: 1px solid #999; }
+.cover-t td { text-align: left; padding: 6pt; border-bottom: 1px solid #999; }
+.toc p { margin: 0; }
+.result { font-family: Consolas, monospace; font-size: 10pt; border-left: 3px solid #000; padding-left: 6pt; }
+.cv h3 { margin-top: 14pt; } .cv p { margin: 0; text-align: left; }
+</style></head><body>
+<div class="cover">
+  <p class="cv-sys">SYSTEM INFORMATION</p>
+  <table class="cover-t">
+    <tr><th>System</th><td>RFID Attendance Monitoring System</td></tr>
+    <tr><th>Company/Office</th><td>Holy Cross of Davao College</td></tr>
+    <tr><th>Project Stage</th><td>Implementation</td></tr>
+    <tr><th>Class &amp; Section</th><td>IM101 / BSIT 2A</td></tr>
+    <tr><th>Group Name</th><td>PRX Solid</td></tr>
+    <tr><th>Group Members</th><td>
+      Dhruv Jae E. Guboc - 598452517 - <b>Team Leader</b><br>
+      Joshua Ralph D. Tamparong - 59841389<br>
+      Paulo Gabriel O. Limit - 59838395<br>
+      Cesar John Loyd E. Cuito - 59838652</td></tr>
+    <tr><th>Date of Submission</th><td>December 6, 2026</td></tr>
+  </table>
+</div>
+<h1>Table of Contents</h1><div class="toc">
+<p>I. Requirement Specification</p><p>II. Specification Phase</p>
+<p>III. Logical Database Design (ERD, changes from CC105, data dictionary, normalized tables)</p>
+<p>IV. Physical Database Design (indexes, integrity constraints, transaction map)</p>
+<p>V. System Implementation (architecture, screens)</p><p>VI. Database Objects (12)</p>
+<p>VII. Test Cases</p><p>VIII. Installation and Setup</p><p>IX. Members and Roles</p><p>X. Curriculum Vitae</p></div>
+<h1>I. Requirement Specification</h1>
+<h2>1.1 Introduction</h2>
+<h3>A. Purpose of the Document</h3>
+<p>This document continues the CC105 paper "Requirements Specifications and Conceptual Data Model" of the
+RFID Attendance Monitoring System. It keeps the requirements and design from CC105, updates them to match what
+was actually built, and adds the implementation: the PostgreSQL database, the twelve database objects, the
+working web system, test cases and proof that every object runs from the system.</p>
+<h3>B. Project Background</h3>
+<p>Attendance in many HCDC classrooms is still recorded by roll call or on paper and spreadsheets. This is slow,
+error-prone and allows proxy attendance. Records are scattered, so tracking tardiness and absenteeism and producing
+reports is hard. The RFID Attendance Monitoring System lets students tap an RFID card; the tap is stored in a
+central database and instructors and administrators monitor it on a web dashboard.</p>
+<h3>C. Objectives of the System</h3>
+<p><b>General objective:</b> automate attendance tracking using RFID technology to improve accuracy, efficiency and
+data management.</p>
+<ul><li>Allow students to record attendance using RFID cards</li>
+<li>Store attendance records in a centralized database</li>
+<li>Automatically detect late or absent students</li>
+<li>Generate attendance reports</li>
+<li>Minimize manual errors and proxy attendance</li>
+<li>Improve monitoring of student attendance</li></ul>
+<h3>D. Scope of the System</h3>
+<p><b>Included:</b> RFID-based attendance recording; student registration and RFID assignment; time-in and time-out
+logging; attendance status (Present, Late, Absent); web-based dashboard; report generation; activity (audit) log.</p>
+<p><b>Excluded:</b> biometric authentication; mobile application; online grading system integration.</p>
+
+<h2>1.2 Current System Overview</h2>
+<p>Instructors call names or pass an attendance sheet. Attendance is kept on paper or in spreadsheets and reports are
+computed by hand. There is no central database, which makes history and reports hard to retrieve.</p>
+<table class="grid"><tr><th>Problem</th><th>Impact</th></tr>
+<tr><td>Manual attendance recording</td><td>Time-consuming and inefficient</td></tr>
+<tr><td>No centralized database</td><td>Difficult to retrieve records</td></tr>
+<tr><td>Proxy attendance</td><td>Inaccurate data</td></tr>
+<tr><td>Manual computation</td><td>Error-prone</td></tr>
+<tr><td>No analytics</td><td>Hard to monitor trends</td></tr></table>
+
+<h2>1.3 Identified Risks</h2>
+<table class="grid"><tr><th>Risk</th><th>Examples</th><th>How the built system addresses it</th></tr>
+<tr><td>Operational</td><td>Resistance, lack of technical knowledge, wrong card use</td><td>Simple screens, one-step kiosk tap with clear on-screen messages</td></tr>
+<tr><td>Technical</td><td>Reader/ESP32 failure, network issues, bugs</td><td>Kiosk works with any USB RFID reader; Supabase managed backups; test cases (Section VII)</td></tr>
+<tr><td>Security</td><td>Unauthorized access, card misuse, data breach</td><td>Login with roles, bcrypt passwords, audit_log via trg_student_after_update and unknown-card logging, SSL connection to Supabase</td></tr></table>
+
+<h2>1.4 User Requirements</h2>
+<h3>A. Functional Requirements (status in the built system)</h3>
+<table class="grid"><tr><th>#</th><th>The system shall...</th><th>Implemented in</th><th>Status</th></tr>
+<tr><td>FR1</td><td>Allow student registration with RFID</td><td>Admin &gt; Students (txn_register_student)</td><td>Done</td></tr>
+<tr><td>FR2</td><td>Read RFID card and identify user</td><td>Kiosk (sp_process_rfid_tap)</td><td>Done</td></tr>
+<tr><td>FR3</td><td>Record time-in and time-out</td><td>Kiosk: 1st tap time-in, next tap time-out</td><td>Done</td></tr>
+<tr><td>FR4</td><td>Detect late attendance</td><td>trg_attendance_before_insert + fn_is_late (15-minute grace)</td><td>Done</td></tr>
+<tr><td>FR5</td><td>Store attendance data</td><td>PostgreSQL on Supabase</td><td>Done</td></tr>
+<tr><td>FR6</td><td>Display attendance status</td><td>Kiosk result, Sessions &gt; Attendance screen</td><td>Done</td></tr>
+<tr><td>FR7</td><td>Generate reports</td><td>Reports screen (sp_attendance_report, printable)</td><td>Done</td></tr>
+<tr><td>FR8</td><td>Allow admin to manage users</td><td>Admin &gt; Users (add, edit, delete)</td><td>Done</td></tr></table>
+<h3>B. Non-Functional Requirements</h3>
+<ul><li><b>Performance:</b> a tap is processed by one stored procedure call; measured well under 2 seconds.</li>
+<li><b>Security:</b> session login, role checks on every endpoint, bcrypt hashing, parameterized queries.</li>
+<li><b>Reliability:</b> managed PostgreSQL (Supabase); every multi-step write is a transaction.</li>
+<li><b>Usability:</b> plain, consistent screens; inline error messages; printable report.</li></ul>
+
+<h1>II. Specification Phase</h1>
+<h2>2.1 System Overview of the Proposed System</h2>
+<p>Students tap their RFID card on a reader at the classroom kiosk. The reader types the card UID; the kiosk page sends
+it to the server, which calls the stored procedure <code>sp_process_rfid_tap</code>. The database identifies the
+student, finds the open class session, records time-in or time-out and decides Present or Late. Instructors start and
+close sessions; closing marks absent everyone who never tapped. Admins manage students, schedules and users, and both
+roles view reports.</p>
+<table class="grid"><tr><th>Layer</th><th>CC105 plan</th><th>Built (IM101)</th></tr>
+<tr><td>Client</td><td>Web dashboard</td><td>HTML/CSS/vanilla JavaScript pages (Admin, Instructor, Kiosk)</td></tr>
+<tr><td>Application</td><td>ESP32 processes RFID input</td><td>PHP 8 JSON API (PDO); USB RFID reader on the kiosk, optional ESP32 + RC522 sketch posting to the same API</td></tr>
+<tr><td>Database</td><td>MySQL / Firebase</td><td>PostgreSQL 15 on Supabase (free tier): tables, constraints, indexes, 12 objects</td></tr></table>
+<p><b>Major modules:</b> Student Management, RFID Scanning (Kiosk), Attendance Monitoring (Sessions), Reporting,
+Security (login, roles, audit log).</p>
+<h2>2.2 Capabilities and Limitations</h2>
+<p><b>Capabilities:</b> RFID tap attendance; automatic Present/Late/Absent; real-time logging; reports with attendance rate
+and at-risk flag; audit trail of card changes and unknown cards; centralized cloud database.</p>
+<p><b>Limitations:</b> requires RFID cards and a reader; needs internet to reach Supabase; one card per student.</p>
+<h2>2.3 Hardware and Software Specification</h2>
+<table class="grid"><tr><th>Hardware</th><th>Use</th></tr>
+<tr><td>USB RFID reader (125 kHz/13.56 MHz, keyboard mode)</td><td>Kiosk input (types UID + Enter)</td></tr>
+<tr><td>ESP32 + RC522 module, buzzer (optional)</td><td>Stand-alone reader that posts to api/attendance/tap.php</td></tr>
+<tr><td>RFID cards</td><td>One per student</td></tr>
+<tr><td>Any PC or laptop</td><td>Runs the browser / PHP server</td></tr></table>
+<table class="grid"><tr><th>Software</th><th>Version / note</th></tr>
+<tr><td>PHP</td><td>8.x with pdo_pgsql (built-in server or XAMPP Apache)</td></tr>
+<tr><td>Database</td><td>PostgreSQL 15 on Supabase (changed from MySQL, see 3.2)</td></tr>
+<tr><td>Front end</td><td>HTML5, CSS, vanilla JavaScript (fetch)</td></tr>
+<tr><td>Browser</td><td>Google Chrome / Microsoft Edge</td></tr>
+<tr><td>Arduino IDE</td><td>Only for the optional ESP32 reader</td></tr></table>
+<h2>2.4 User Specification</h2>
+<table class="grid"><tr><th>User role</th><th>Description</th><th>Access</th></tr>
+<tr><td>Administrator</td><td>Manages the system</td><td>Full: students, schedules, enrollment, users, sessions, attendance, reports, audit log</td></tr>
+<tr><td>Instructor</td><td>Runs classes</td><td>Limited: start/close own sessions, view and correct attendance, reports</td></tr>
+<tr><td>Student</td><td>Uses RFID card</td><td>Restricted: tap at the kiosk only (no login)</td></tr></table>
+<h1>III. Logical Database Design</h1><h2>3.1 Final ERD</h2><figure><img src="screenshots/erd.png" alt="Final ERD (PostgreSQL implementation, crow&#x27;s foot notation)"><figcaption>Figure 1. Final ERD (PostgreSQL implementation, crow&#x27;s foot notation)</figcaption></figure><p>Relationships: STUDENT 1-N ATTENDANCE; CLASS_SESSION 1-N ATTENDANCE; SCHEDULE 1-N CLASS_SESSION; APP_USER (instructor) 1-N CLASS_SESSION; STUDENT M-N SCHEDULE resolved by STUDENT_SCHEDULE. AUDIT_LOG is a stand-alone log table.</p>
+<h2>3.2 Changes from the CC105 Design (and why)</h2>
+<table class="grid"><tr><th>#</th><th>CC105</th><th>IM101 (built)</th><th>Reason</th></tr>
+<tr><td>1</td><td>MySQL / Firebase</td><td>PostgreSQL on Supabase</td><td>Free managed cloud database (lower cost, no server to maintain); allowed by the project rules.</td></tr>
+<tr><td>2</td><td>Table USER</td><td>Table <code>app_user</code></td><td><code>user</code> is a reserved word in PostgreSQL.</td></tr>
+<tr><td>3</td><td>USER had two primary keys (user_id and instructor_id)</td><td>Single PK <code>user_id</code>; instructor_name kept</td><td>A table can only have one primary key; instructor_id was the same value as user_id. CLASS_SESSION.instructor_id now references app_user.user_id.</td></tr>
+<tr><td>4</td><td>Status, role, day stored as free text</td><td>CHECK constraints on status, role, day, times, RFID format</td><td>Enforce valid values at the database level.</td></tr>
+<tr><td>5</td><td>No session status</td><td><code>class_session.status</code> ('open'/'closed')</td><td>Needed so taps are only accepted while a class is open and so absences are finalized when it closes.</td></tr>
+<tr><td>6</td><td>-</td><td>New table <code>audit_log</code></td><td>CC105 listed "activity logs" as the solution to security risks; used by triggers and transactions.</td></tr>
+<tr><td>7</td><td>-</td><td>UNIQUE(student_id, session_id) on attendance; UNIQUE(schedule_id, session_date) on class_session</td><td>One attendance row per student per class meeting; one meeting per class per day.</td></tr>
+<tr><td>8</td><td>Index on User.instructor_id</td><td>Dropped (column removed in change 3)</td><td>-</td></tr></table>
+<p>The attendance <code>date</code> column from the CC105 data dictionary is kept; the trigger
+<code>trg_attendance_before_insert</code> copies it from the class session so it can never disagree with the session.
+All tables are in 3NF: every non-key attribute depends only on the whole key (STUDENT_SCHEDULE has no non-key
+attributes; ATTENDANCE attributes depend on attendance_id, and (student_id, session_id) is an alternate key), and
+there are no transitive dependencies (subject, day and times live only in SCHEDULE; instructor name only in APP_USER).</p>
+<h2>3.3 Final Data Dictionary</h2><h3>APP_USER</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>user_id</td><td>Unique ID of user</td><td>SERIAL (INTEGER)</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>username</td><td>Login username</td><td>VARCHAR</td><td>50</td><td>YES</td><td>NO</td><td>NO</td><td></td></tr><tr><td>password</td><td>bcrypt password hash</td><td>VARCHAR</td><td>255</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>role</td><td>admin or instructor (CHECK)</td><td>VARCHAR</td><td>20</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>instructor_name</td><td>Full name of instructor / admin</td><td>VARCHAR</td><td>100</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>created_at</td><td>Date the account was created</td><td>TIMESTAMPTZ</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h3>STUDENT</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>student_id</td><td>HCDC ID number of the student</td><td>INTEGER</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>student_name</td><td>Full name of the student</td><td>VARCHAR</td><td>100</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>rfid_uid</td><td>Unique RFID card UID (hex, CHECK)</td><td>VARCHAR</td><td>50</td><td>YES</td><td>NO</td><td>NO</td><td></td></tr><tr><td>created_at</td><td>Date registered</td><td>TIMESTAMPTZ</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h3>SCHEDULE</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>schedule_id</td><td>Unique ID of schedule</td><td>SERIAL (INTEGER)</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>subject_name</td><td>Name of the subject</td><td>VARCHAR</td><td>100</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>day</td><td>Day of the week (Monday-Saturday, CHECK)</td><td>VARCHAR</td><td>20</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>start_time</td><td>Class start time</td><td>TIME</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>end_time</td><td>Class end time (CHECK end &gt; start)</td><td>TIME</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>room</td><td>Class location (default TBA)</td><td>VARCHAR</td><td>50</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h3>STUDENT_SCHEDULE</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>student_id</td><td>ID of the student</td><td>INTEGER</td><td>-</td><td>NO</td><td>YES</td><td>YES</td><td>Student (CASCADE)</td></tr><tr><td>schedule_id</td><td>ID of the schedule</td><td>INTEGER</td><td>-</td><td>NO</td><td>YES</td><td>YES</td><td>Schedule (CASCADE)</td></tr></table><h3>CLASS_SESSION</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>session_id</td><td>Unique ID of class session</td><td>SERIAL (INTEGER)</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>schedule_id</td><td>ID of the schedule</td><td>INTEGER</td><td>-</td><td>NO</td><td>NO</td><td>YES</td><td>Schedule (RESTRICT)</td></tr><tr><td>session_date</td><td>Date of the class session</td><td>DATE</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>instructor_id</td><td>ID of the instructor</td><td>INTEGER</td><td>-</td><td>NO</td><td>NO</td><td>YES</td><td>App_User (RESTRICT)</td></tr><tr><td>status</td><td>open or closed (CHECK, default open)</td><td>VARCHAR</td><td>10</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h3>ATTENDANCE</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>attendance_id</td><td>Unique ID of attendance record</td><td>SERIAL (INTEGER)</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>student_id</td><td>ID of the student</td><td>INTEGER</td><td>-</td><td>NO</td><td>NO</td><td>YES</td><td>Student (CASCADE)</td></tr><tr><td>session_id</td><td>ID of the class session</td><td>INTEGER</td><td>-</td><td>NO</td><td>NO</td><td>YES</td><td>Class_Session (RESTRICT)</td></tr><tr><td>date</td><td>Date of attendance (copied from session)</td><td>DATE</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>time_in</td><td>Time of arrival</td><td>TIME</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>time_out</td><td>Time of departure (CHECK &gt;= time_in)</td><td>TIME</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>status</td><td>Present, Late or Absent (CHECK)</td><td>VARCHAR</td><td>20</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h3>AUDIT_LOG (new)</h3><table class="grid"><tr><th>Attribute</th><th>Description</th><th>Type</th><th>Size</th><th>Unique</th><th>Part of PK</th><th>FK</th><th>FK Relation</th></tr><tr><td>log_id</td><td>Unique ID of the log entry</td><td>SERIAL (INTEGER)</td><td>-</td><td>YES</td><td>YES</td><td>NO</td><td></td></tr><tr><td>table_name</td><td>Table affected</td><td>VARCHAR</td><td>30</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>action</td><td>What happened (e.g. RFID_CHANGED)</td><td>VARCHAR</td><td>30</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>details</td><td>Human-readable description</td><td>VARCHAR</td><td>255</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr><tr><td>logged_at</td><td>When it happened</td><td>TIMESTAMPTZ</td><td>-</td><td>NO</td><td>NO</td><td>NO</td><td></td></tr></table><h2>3.4 Final Normalized Tables (SQL)</h2><pre>-- =====================================================================
+-- RFID Attendance Monitoring System (HCDC) - IM101 / PRX Solid
+-- Database: PostgreSQL 15+ (Supabase)
+-- Tables, keys, CHECK constraints, defaults and indexes.
+-- Based on the CC105 Final ERD / Data Dictionary, with the changes
+-- listed in the documentation (section &quot;Changes from CC105&quot;).
+-- =====================================================================
+
+SET TIME ZONE &#x27;Asia/Manila&#x27;;
+
+DROP TABLE IF EXISTS attendance        CASCADE;
+DROP TABLE IF EXISTS class_session     CASCADE;
+DROP TABLE IF EXISTS student_schedule  CASCADE;
+DROP TABLE IF EXISTS schedule          CASCADE;
+DROP TABLE IF EXISTS student           CASCADE;
+DROP TABLE IF EXISTS app_user          CASCADE;
+DROP TABLE IF EXISTS audit_log         CASCADE;
+
+-- ---------------------------------------------------------------------
+-- USER  (named app_user because &quot;user&quot; is a reserved word in PostgreSQL)
+-- ---------------------------------------------------------------------
+CREATE TABLE app_user (
+    user_id          SERIAL        PRIMARY KEY,
+    username         VARCHAR(50)   NOT NULL,
+    password         VARCHAR(255)  NOT NULL,              -- bcrypt hash, never plain text
+    role             VARCHAR(20)   NOT NULL DEFAULT &#x27;instructor&#x27;,
+    instructor_name  VARCHAR(100)  NOT NULL,
+    created_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    CONSTRAINT uq_user_username UNIQUE (username),
+    CONSTRAINT ck_user_role     CHECK (role IN (&#x27;admin&#x27;, &#x27;instructor&#x27;)),
+    CONSTRAINT ck_user_username CHECK (length(trim(username)) &gt;= 3)
+);
+
+-- ---------------------------------------------------------------------
+-- STUDENT
+-- ---------------------------------------------------------------------
+CREATE TABLE student (
+    student_id    INTEGER       PRIMARY KEY,               -- HCDC ID number
+    student_name  VARCHAR(100)  NOT NULL,
+    rfid_uid      VARCHAR(50)   NOT NULL,
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    CONSTRAINT ck_student_id_positive CHECK (student_id &gt; 0),
+    CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),
+    CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ &#x27;^[0-9A-F]{4,50}$&#x27;)
+);
+
+-- ---------------------------------------------------------------------
+-- SCHEDULE
+-- ---------------------------------------------------------------------
+CREATE TABLE schedule (
+    schedule_id   SERIAL        PRIMARY KEY,
+    subject_name  VARCHAR(100)  NOT NULL,
+    day           VARCHAR(20)   NOT NULL,
+    start_time    TIME          NOT NULL,
+    end_time      TIME          NOT NULL,
+    room          VARCHAR(50)   NOT NULL DEFAULT &#x27;TBA&#x27;,
+    CONSTRAINT ck_schedule_day  CHECK (day IN (&#x27;Monday&#x27;,&#x27;Tuesday&#x27;,&#x27;Wednesday&#x27;,&#x27;Thursday&#x27;,&#x27;Friday&#x27;,&#x27;Saturday&#x27;)),
+    CONSTRAINT ck_schedule_time CHECK (end_time &gt; start_time)
+);
+
+-- ---------------------------------------------------------------------
+-- STUDENT_SCHEDULE  (enrollment; associative entity)
+-- ---------------------------------------------------------------------
+CREATE TABLE student_schedule (
+    student_id   INTEGER  NOT NULL,
+    schedule_id  INTEGER  NOT NULL,
+    CONSTRAINT pk_student_schedule PRIMARY KEY (student_id, schedule_id),
+    CONSTRAINT fk_ss_student  FOREIGN KEY (student_id)  REFERENCES student(student_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_ss_schedule FOREIGN KEY (schedule_id) REFERENCES schedule(schedule_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- ---------------------------------------------------------------------
+-- CLASS_SESSION  (one meeting of a schedule on one date)
+-- ---------------------------------------------------------------------
+CREATE TABLE class_session (
+    session_id     SERIAL       PRIMARY KEY,
+    schedule_id    INTEGER      NOT NULL,
+    session_date   DATE         NOT NULL DEFAULT CURRENT_DATE,
+    instructor_id  INTEGER      NOT NULL,
+    status         VARCHAR(10)  NOT NULL DEFAULT &#x27;open&#x27;,
+    CONSTRAINT ck_session_status CHECK (status IN (&#x27;open&#x27;, &#x27;closed&#x27;)),
+    CONSTRAINT uq_session_schedule_date UNIQUE (schedule_id, session_date),
+    CONSTRAINT fk_session_schedule   FOREIGN KEY (schedule_id)   REFERENCES schedule(schedule_id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_session_instructor FOREIGN KEY (instructor_id) REFERENCES app_user(user_id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT
+);
+
+-- ---------------------------------------------------------------------
+-- ATTENDANCE
+-- ---------------------------------------------------------------------
+CREATE TABLE attendance (
+    attendance_id  SERIAL       PRIMARY KEY,
+    student_id     INTEGER      NOT NULL,
+    session_id     INTEGER      NOT NULL,
+    date           DATE         NOT NULL DEFAULT CURRENT_DATE,
+    time_in        TIME,
+    time_out       TIME,
+    status         VARCHAR(20)  NOT NULL DEFAULT &#x27;Present&#x27;,
+    CONSTRAINT ck_attendance_status         CHECK (status IN (&#x27;Present&#x27;, &#x27;Late&#x27;, &#x27;Absent&#x27;)),
+    CONSTRAINT ck_attendance_out_after_in   CHECK (time_out IS NULL OR time_in IS NULL OR time_out &gt;= time_in),
+    CONSTRAINT ck_attendance_absent_no_time CHECK (status &lt;&gt; &#x27;Absent&#x27; OR time_in IS NULL),
+    CONSTRAINT uq_attendance_student_session UNIQUE (student_id, session_id),
+    CONSTRAINT fk_attendance_student FOREIGN KEY (student_id) REFERENCES student(student_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_attendance_session FOREIGN KEY (session_id) REFERENCES class_session(session_id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT
+);
+
+-- ---------------------------------------------------------------------
+-- AUDIT_LOG  (new in IM101: the activity log promised in CC105 1.1.3 C)
+-- ---------------------------------------------------------------------
+CREATE TABLE audit_log (
+    log_id      SERIAL        PRIMARY KEY,
+    table_name  VARCHAR(30)   NOT NULL,
+    action      VARCHAR(30)   NOT NULL,
+    details     VARCHAR(255)  NOT NULL,
+    logged_at   TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
+-- INDEXES (CC105 Physical Design: non-key indexes)
+-- Primary keys and UNIQUE constraints (student.rfid_uid, app_user.username)
+-- already get unique B-tree indexes automatically.
+-- ---------------------------------------------------------------------
+CREATE INDEX student_name_index           ON student (student_name);
+CREATE INDEX attendance_date_index        ON attendance (date);
+CREATE INDEX attendance_status_index      ON attendance (status);
+CREATE INDEX attendance_timein_index      ON attendance (time_in);
+CREATE INDEX attendance_timeout_index     ON attendance (time_out);
+CREATE INDEX attendance_session_index     ON attendance (session_id);
+CREATE INDEX schedule_subject_index       ON schedule (subject_name);
+CREATE INDEX schedule_day_index           ON schedule (day);
+CREATE INDEX schedule_starttime_index     ON schedule (start_time);
+CREATE INDEX schedule_endtime_index       ON schedule (end_time);
+CREATE INDEX session_date_index           ON class_session (session_date);
+CREATE INDEX session_instructor_index     ON class_session (instructor_id);
+CREATE INDEX session_schedule_index       ON class_session (schedule_id);
+CREATE INDEX user_role_index              ON app_user (role);
+CREATE INDEX student_schedule_sched_index ON student_schedule (schedule_id);
+CREATE INDEX audit_log_time_index         ON audit_log (logged_at);</pre><h1>IV. Physical Database Design</h1><h2>4.1 Indexes</h2><table class="grid"><tr><th>Entity</th><th>Attribute(s)</th><th>Index name</th></tr><tr><td>Student</td><td>student_id</td><td>student_pkey (PK)</td></tr><tr><td>Student</td><td>rfid_uid</td><td>uq_student_rfid_uid (UNIQUE)</td></tr><tr><td>Student</td><td>student_name</td><td>student_name_index</td></tr><tr><td>Attendance</td><td>attendance_id</td><td>attendance_pkey (PK)</td></tr><tr><td>Attendance</td><td>student_id, session_id</td><td>uq_attendance_student_session (UNIQUE)</td></tr><tr><td>Attendance</td><td>date</td><td>attendance_date_index</td></tr><tr><td>Attendance</td><td>status</td><td>attendance_status_index</td></tr><tr><td>Attendance</td><td>time_in</td><td>attendance_timein_index</td></tr><tr><td>Attendance</td><td>time_out</td><td>attendance_timeout_index</td></tr><tr><td>Attendance</td><td>session_id</td><td>attendance_session_index</td></tr><tr><td>Schedule</td><td>schedule_id</td><td>schedule_pkey (PK)</td></tr><tr><td>Schedule</td><td>subject_name</td><td>schedule_subject_index</td></tr><tr><td>Schedule</td><td>day</td><td>schedule_day_index</td></tr><tr><td>Schedule</td><td>start_time</td><td>schedule_starttime_index</td></tr><tr><td>Schedule</td><td>end_time</td><td>schedule_endtime_index</td></tr><tr><td>Student_Schedule</td><td>student_id, schedule_id</td><td>pk_student_schedule (PK)</td></tr><tr><td>Student_Schedule</td><td>schedule_id</td><td>student_schedule_sched_index</td></tr><tr><td>Class_Session</td><td>session_id</td><td>class_session_pkey (PK)</td></tr><tr><td>Class_Session</td><td>schedule_id, session_date</td><td>uq_session_schedule_date (UNIQUE)</td></tr><tr><td>Class_Session</td><td>session_date</td><td>session_date_index</td></tr><tr><td>Class_Session</td><td>instructor_id</td><td>session_instructor_index</td></tr><tr><td>Class_Session</td><td>schedule_id</td><td>session_schedule_index</td></tr><tr><td>App_User</td><td>user_id</td><td>app_user_pkey (PK)</td></tr><tr><td>App_User</td><td>username</td><td>uq_user_username (UNIQUE)</td></tr><tr><td>App_User</td><td>role</td><td>user_role_index</td></tr><tr><td>Audit_Log</td><td>logged_at</td><td>audit_log_time_index</td></tr></table><h2>4.2 Integrity Constraints</h2><h3>Referential integrity</h3><table class="grid"><tr><th>Relationship</th><th>Rule</th><th>Meaning</th></tr><tr><td>STUDENT &amp; ATTENDANCE</td><td>CASCADE</td><td>Deleting/updating a student deletes/updates their attendance.</td></tr><tr><td>STUDENT &amp; STUDENT_SCHEDULE</td><td>CASCADE</td><td>Deleting/updating a student removes/updates their enrollments.</td></tr><tr><td>SCHEDULE &amp; STUDENT_SCHEDULE</td><td>CASCADE</td><td>Deleting a schedule removes its enrollments.</td></tr><tr><td>SCHEDULE &amp; CLASS_SESSION</td><td>RESTRICT</td><td>A schedule with sessions cannot be deleted (shown in Figure: schedule delete blocked).</td></tr><tr><td>APP_USER &amp; CLASS_SESSION</td><td>RESTRICT</td><td>An instructor with sessions cannot be deleted.</td></tr><tr><td>CLASS_SESSION &amp; ATTENDANCE</td><td>RESTRICT</td><td>A session with attendance cannot be deleted.</td></tr></table><h3>CHECK constraints and defaults</h3><table class="grid"><tr><th>Table</th><th>Constraint</th><th>Rule</th></tr><tr><td>app_user</td><td>ck_user_role</td><td>role IN ('admin','instructor')</td></tr><tr><td>app_user</td><td>ck_user_username</td><td>length(trim(username)) &gt;= 3</td></tr><tr><td>student</td><td>ck_student_id_positive</td><td>student_id &gt; 0</td></tr><tr><td>student</td><td>ck_student_rfid_format</td><td>rfid_uid is 4-50 hex characters</td></tr><tr><td>schedule</td><td>ck_schedule_day</td><td>day IN ('Monday',...,'Saturday')</td></tr><tr><td>schedule</td><td>ck_schedule_time</td><td>end_time &gt; start_time</td></tr><tr><td>class_session</td><td>ck_session_status</td><td>status IN ('open','closed'), DEFAULT 'open'</td></tr><tr><td>attendance</td><td>ck_attendance_status</td><td>status IN ('Present','Late','Absent')</td></tr><tr><td>attendance</td><td>ck_attendance_out_after_in</td><td>time_out &gt;= time_in</td></tr><tr><td>attendance</td><td>ck_attendance_absent_no_time</td><td>an Absent row has no time_in</td></tr></table><figure><img src="screenshots/rule_restrict.png" alt="Deleting a schedule that has sessions is blocked by ON DELETE RESTRICT"><figcaption>Figure 2. Deleting a schedule that has sessions is blocked by ON DELETE RESTRICT</figcaption></figure><h2>4.3 Transaction Map</h2><table class="grid"><tr><th>Transaction</th><th>SQL operations</th><th>Implemented by</th></tr><tr><td>User Authentication</td><td>SELECT app_user by username; password_verify()</td><td>api/auth/login.php</td></tr><tr><td>Student Registration + Enrollment</td><td>INSERT student; INSERT student_schedule (n); INSERT audit_log</td><td>txn_register_student</td></tr><tr><td>Schedule Setup</td><td>INSERT / UPDATE / DELETE schedule</td><td>api/schedules/save.php, delete.php</td></tr><tr><td>Student Enrollment (class list)</td><td>DELETE + INSERT student_schedule in one transaction</td><td>api/schedules/enroll.php</td></tr><tr><td>Class Session Start</td><td>SELECT checks; INSERT class_session; INSERT audit_log</td><td>sp_start_session</td></tr><tr><td>RFID Attendance Recording</td><td>SELECT student, session; INSERT attendance; INSERT audit_log</td><td>sp_process_rfid_tap -&gt; txn_record_time_in</td></tr><tr><td>Attendance Status Detection</td><td>BEFORE INSERT/UPDATE trigger calls fn_is_late</td><td>trg_attendance_before_insert / _update</td></tr><tr><td>Class Session Close</td><td>INSERT Absent rows; UPDATE time_out; UPDATE class_session; INSERT audit_log</td><td>txn_close_session</td></tr><tr><td>View Attendance Records / Report</td><td>SELECT ... fn_minutes_late; CALL sp_attendance_report + FETCH</td><td>attendance/list.php, reports/attendance.php</td></tr><tr><td>Session Ownership Check</td><td>SELECT fn_can_manage_session(user, session) before reading or changing a session's attendance</td><td>attendance/list.php, attendance/update.php, sessions/list.php, txn_close_session</td></tr></table><h1>V. System Implementation</h1><h2>5.1 Architecture</h2>
+<p>Browser pages (public/, kiosk/) call a PHP JSON API (api/) with fetch(). The API checks the session and role,
+validates input and calls the database objects through PDO (pdo_pgsql) using parameterized statements. The database is
+PostgreSQL hosted on Supabase; the connection uses the Supabase session pooler over SSL.</p>
+<h2>5.2 Screens</h2><figure><img src="screenshots/ui_login.png" alt="Login screen"><figcaption>Figure 3. Login screen</figcaption></figure><figure><img src="screenshots/ui_admin_dashboard.png" alt="Admin dashboard"><figcaption>Figure 4. Admin dashboard</figcaption></figure><figure><img src="screenshots/ui_students.png" alt="Students (CRUD and RFID assignment)"><figcaption>Figure 5. Students (CRUD and RFID assignment)</figcaption></figure><figure><img src="screenshots/ui_schedules.png" alt="Schedules and enrollment"><figcaption>Figure 6. Schedules and enrollment</figcaption></figure><figure><img src="screenshots/ui_users.png" alt="Users (admin and instructor accounts)"><figcaption>Figure 7. Users (admin and instructor accounts)</figcaption></figure><figure><img src="screenshots/ui_sessions.png" alt="Class sessions (start / close)"><figcaption>Figure 8. Class sessions (start / close)</figcaption></figure><figure><img src="screenshots/ui_attendance.png" alt="Attendance of a session"><figcaption>Figure 9. Attendance of a session</figcaption></figure><figure><img src="screenshots/ui_reports.png" alt="Attendance report"><figcaption>Figure 10. Attendance report</figcaption></figure><figure><img src="screenshots/ui_audit.png" alt="Audit log"><figcaption>Figure 11. Audit log</figcaption></figure><figure><img src="screenshots/ui_kiosk.png" alt="Kiosk (RFID tap screen)"><figcaption>Figure 12. Kiosk (RFID tap screen)</figcaption></figure><figure><img src="screenshots/ui_instructor_dashboard.png" alt="Instructor dashboard"><figcaption>Figure 13. Instructor dashboard</figcaption></figure><h1>VI. Database Objects</h1><table class="grid"><tr><th>#</th><th>Object</th><th>Type</th><th>Used by the system</th></tr><tr><td>1</td><td><code>txn_register_student</code></td><td>Transaction</td><td>Admin &gt; Students &gt; Register Student form (api/students/create.php).</td></tr><tr><td>2</td><td><code>txn_record_time_in</code></td><td>Transaction</td><td>Kiosk tap, called inside sp_process_rfid_tap (api/attendance/tap.php).</td></tr><tr><td>3</td><td><code>txn_close_session</code></td><td>Transaction</td><td>Instructor &gt; Sessions &gt; Close button (api/sessions/close.php).</td></tr><tr><td>4</td><td><code>sp_start_session</code></td><td>Stored procedure</td><td>Instructor &gt; Sessions &gt; Start Session (api/sessions/start.php).</td></tr><tr><td>5</td><td><code>sp_process_rfid_tap</code></td><td>Stored procedure (calls txn_record_time_in)</td><td>Kiosk page (kiosk/index.php -&gt; api/attendance/tap.php).</td></tr><tr><td>6</td><td><code>sp_attendance_report</code></td><td>Stored procedure</td><td>Reports screen (api/reports/attendance.php): CALL then FETCH ALL FROM rpt.</td></tr><tr><td>7</td><td><code>trg_attendance_before_insert</code></td><td>Trigger (BEFORE INSERT)</td><td>Fires on every kiosk time-in and on every absent row added by txn_close_session.</td></tr><tr><td>8</td><td><code>trg_attendance_before_update</code></td><td>Trigger (BEFORE UPDATE)</td><td>Kiosk second tap, txn_close_session auto time-out, instructor status correction (api/attendance/update.php).</td></tr><tr><td>9</td><td><code>trg_student_after_update</code></td><td>Trigger (AFTER UPDATE)</td><td>Admin &gt; Students &gt; Edit (api/students/update.php); visible on Admin &gt; Audit Log.</td></tr><tr><td>10</td><td><code>fn_minutes_late</code></td><td>Function</td><td>Minutes Late column (api/attendance/list.php), kiosk result, report total; used by fn_is_late.</td></tr><tr><td>11</td><td><code>fn_is_late</code></td><td>Function</td><td>Called by both attendance triggers on every tap.</td></tr><tr><td>12</td><td><code>fn_attendance_rate</code></td><td>Function</td><td>Rate and At Risk columns of the Reports screen (inside sp_attendance_report).</td></tr></table><h2>6.1 txn_register_student (Transaction)</h2><p><b>Business rule:</b> A student is registered together with the card and class enrollments, or not at all.</p><p><b>Where it runs:</b> Admin &gt; Students &gt; Register Student form (api/students/create.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRANSACTION 1: txn_register_student
+-- CC105 Transaction Map: STUDENT REGISTRATION + STUDENT ENROLLMENT.
+-- All or nothing:
+--   1. INSERT the student with the RFID card UID
+--   2. INSERT one student_schedule row per selected class
+--   3. INSERT an audit_log row
+-- If ANY step fails (duplicate ID/card, bad card format, a class that
+-- does not exist) everything is rolled back: no half-registered student.
+-- Called from: api/students/create.php (&quot;Register Student&quot; form).
+-- Demo rollback: register a new student using a card UID that is
+--                already assigned -&gt; ROLLBACK, student is not created.
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE txn_register_student(
+    p_student_id   INTEGER,
+    p_student_name VARCHAR,
+    p_rfid_uid     VARCHAR,
+    p_schedule_ids INTEGER[],
+    INOUT p_result TEXT DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_error       TEXT;
+    v_schedule_id INTEGER;
+    v_enrolled    INTEGER := 0;
+BEGIN
+    -- START TRANSACTION (the CALL opens it; the block below is atomic)
+    BEGIN
+        INSERT INTO student (student_id, student_name, rfid_uid)
+        VALUES (p_student_id, trim(p_student_name), upper(trim(p_rfid_uid)));
+
+        IF p_schedule_ids IS NOT NULL THEN
+            FOREACH v_schedule_id IN ARRAY p_schedule_ids LOOP
+                INSERT INTO student_schedule (student_id, schedule_id)
+                VALUES (p_student_id, v_schedule_id);
+                v_enrolled := v_enrolled + 1;
+            END LOOP;
+        END IF;
+
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;student&#x27;, &#x27;REGISTERED&#x27;,
+                format(&#x27;Student %s (%s) registered with card %s, enrolled in %s class(es)&#x27;,
+                       p_student_id, trim(p_student_name), upper(trim(p_rfid_uid)), v_enrolled));
+    EXCEPTION
+        WHEN unique_violation THEN
+            v_error := &#x27;Student ID or RFID card is already registered&#x27;;
+        WHEN foreign_key_violation THEN
+            v_error := &#x27;One of the selected classes does not exist&#x27;;
+        WHEN check_violation THEN
+            v_error := &#x27;Invalid data (ID must be positive, card UID must be hex characters)&#x27;;
+        WHEN not_null_violation THEN
+            v_error := &#x27;Student ID, name and RFID card are required&#x27;;
+        WHEN OTHERS THEN
+            v_error := SQLERRM;
+    END;
+
+    IF v_error IS NULL THEN
+        COMMIT;
+        p_result := format(&#x27;COMMIT: student %s registered and enrolled in %s class(es)&#x27;,
+                           p_student_id, v_enrolled);
+    ELSE
+        ROLLBACK;
+        p_result := &#x27;ROLLBACK: &#x27; || v_error;
+    END IF;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/txn1_commit.png" alt="Register Student: COMMIT, student and 2 enrollments saved"><figcaption>Figure 14. Register Student: COMMIT, student and 2 enrollments saved</figcaption></figure><figure><img src="screenshots/txn1_rollback.png" alt="Register Student with a card that is already used: ROLLBACK, nothing saved"><figcaption>Figure 15. Register Student with a card that is already used: ROLLBACK, nothing saved</figcaption></figure><figure><img src="screenshots/txn1_after.png" alt="Students list after the rollback: the second student does not exist"><figcaption>Figure 16. Students list after the rollback: the second student does not exist</figcaption></figure><h2>6.2 txn_record_time_in (Transaction)</h2><p><b>Business rule:</b> A time-in and its audit entry are saved together; a tap for a class the student is not enrolled in, or a closed session, saves nothing.</p><p><b>Where it runs:</b> Kiosk tap, called inside sp_process_rfid_tap (api/attendance/tap.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRANSACTION 2: txn_record_time_in
+-- CC105 Transaction Map: RFID ATTENDANCE RECORDING + STATUS DETECTION.
+-- All or nothing:
+--   1. INSERT the attendance row with the current time as time_in
+--      (trg_attendance_before_insert checks enrollment / open session
+--       and sets Present or Late through fn_is_late)
+--   2. INSERT an audit_log row for the tap
+-- If the student is not enrolled or the session is closed, the trigger
+-- raises an error and BOTH inserts are rolled back.
+-- Called from: sp_process_rfid_tap (kiosk tap).
+-- Demo rollback (SQL editor):
+--   CALL txn_record_time_in(&lt;student not in class&gt;, &lt;session&gt;, NULL);
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE txn_record_time_in(
+    p_student_id   INTEGER,
+    p_session_id   INTEGER,
+    INOUT p_result TEXT DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_error   TEXT;
+    v_status  VARCHAR(20);
+    v_time_in TIME;
+BEGIN
+    BEGIN
+        INSERT INTO attendance (student_id, session_id, time_in)
+        VALUES (p_student_id, p_session_id, LOCALTIME(0))
+        RETURNING status, time_in INTO v_status, v_time_in;
+
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;attendance&#x27;, &#x27;TIME_IN&#x27;,
+                format(&#x27;Student %s timed in at %s for session %s (%s)&#x27;,
+                       p_student_id, v_time_in, p_session_id, v_status));
+    EXCEPTION
+        WHEN unique_violation THEN
+            v_error := &#x27;Student already has attendance for this session&#x27;;
+        WHEN OTHERS THEN
+            v_error := SQLERRM;
+    END;
+
+    IF v_error IS NULL THEN
+        COMMIT;
+        p_result := &#x27;COMMIT: &#x27; || v_status;
+    ELSE
+        ROLLBACK;
+        p_result := &#x27;ROLLBACK: &#x27; || v_error;
+    END IF;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/txn2_commit.png" alt="Kiosk: first tap, time-in COMMIT (status decided by fn_is_late)"><figcaption>Figure 17. Kiosk: first tap, time-in COMMIT (status decided by fn_is_late)</figcaption></figure><figure><img src="screenshots/txn2_rollback.png" alt="Kiosk: tap into a closed session, ROLLBACK message"><figcaption>Figure 18. Kiosk: tap into a closed session, ROLLBACK message</figcaption></figure><h2>6.3 txn_close_session (Transaction)</h2><p><b>Business rule:</b> Closing a class marks every non-tapper Absent, fills missing time-outs and closes the session as one unit.</p><p><b>Where it runs:</b> Instructor &gt; Sessions &gt; Close button (api/sessions/close.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRANSACTION 3: txn_close_session
+-- CC105 Transaction Map: CLASS SESSION MANAGEMENT (end of class).
+-- All or nothing:
+--   1. Lock the session row and check it is open and that the user may
+--      manage it (fn_can_manage_session: its instructor or an admin)
+--   2. INSERT an &#x27;Absent&#x27; attendance row for every enrolled student who
+--      never tapped
+--   3. UPDATE time_out = class end time for students who forgot to tap out
+--   4. UPDATE class_session.status = &#x27;closed&#x27;
+--   5. INSERT an audit_log row
+-- Any failure rolls everything back, so a session is never half-closed
+-- (absences recorded but session still open, or the reverse).
+-- Called from: api/sessions/close.php (&quot;Close Session&quot; button).
+-- Demo rollback: an instructor tries to close another instructor&#x27;s
+--                session, or a session that is already closed.
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE txn_close_session(
+    p_session_id   INTEGER,
+    p_user_id      INTEGER,
+    INOUT p_result TEXT DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_error       TEXT;
+    v_status      VARCHAR(10);
+    v_end_time    TIME;
+    v_absent      INTEGER := 0;
+    v_auto_out    INTEGER := 0;
+BEGIN
+    BEGIN
+        SELECT cs.status, sch.end_time
+          INTO v_status, v_end_time
+          FROM class_session cs
+          JOIN schedule sch ON sch.schedule_id = cs.schedule_id
+         WHERE cs.session_id = p_session_id
+           FOR UPDATE OF cs;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION &#x27;Class session % does not exist&#x27;, p_session_id;
+        END IF;
+
+        IF NOT fn_can_manage_session(p_user_id, p_session_id) THEN
+            RAISE EXCEPTION &#x27;Only the assigned instructor or an admin can close this session&#x27;;
+        END IF;
+
+        IF v_status = &#x27;closed&#x27; THEN
+            RAISE EXCEPTION &#x27;Class session % is already closed&#x27;, p_session_id;
+        END IF;
+
+        -- 2. students who never tapped become Absent
+        INSERT INTO attendance (student_id, session_id, time_in, status)
+        SELECT ss.student_id, p_session_id, NULL, &#x27;Absent&#x27;
+          FROM student_schedule ss
+          JOIN class_session cs ON cs.schedule_id = ss.schedule_id
+         WHERE cs.session_id = p_session_id
+           AND NOT EXISTS (SELECT 1 FROM attendance a
+                            WHERE a.session_id = p_session_id
+                              AND a.student_id = ss.student_id);
+        GET DIAGNOSTICS v_absent = ROW_COUNT;
+
+        -- 3. students who forgot to tap out get the class end time
+        UPDATE attendance
+           SET time_out = GREATEST(time_in, v_end_time)
+         WHERE session_id = p_session_id
+           AND time_in IS NOT NULL
+           AND time_out IS NULL;
+        GET DIAGNOSTICS v_auto_out = ROW_COUNT;
+
+        -- 4. close the session
+        UPDATE class_session SET status = &#x27;closed&#x27; WHERE session_id = p_session_id;
+
+        -- 5. log it
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;class_session&#x27;, &#x27;CLOSED&#x27;,
+                format(&#x27;Session %s closed by user %s: %s absent, %s auto time-out&#x27;,
+                       p_session_id, p_user_id, v_absent, v_auto_out));
+    EXCEPTION
+        WHEN OTHERS THEN
+            v_error := SQLERRM;
+    END;
+
+    IF v_error IS NULL THEN
+        COMMIT;
+        p_result := format(&#x27;COMMIT: session %s closed, %s marked absent, %s auto time-out&#x27;,
+                           p_session_id, v_absent, v_auto_out);
+    ELSE
+        ROLLBACK;
+        p_result := &#x27;ROLLBACK: &#x27; || v_error;
+    END IF;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/txn3_commit.png" alt="Close Session: COMMIT with number of absences"><figcaption>Figure 19. Close Session: COMMIT with number of absences</figcaption></figure><figure><img src="screenshots/txn3_rollback.png" alt="Closing a session that is already closed: ROLLBACK"><figcaption>Figure 20. Closing a session that is already closed: ROLLBACK</figcaption></figure><figure><img src="screenshots/txn3_after.png" alt="Attendance of the closed session: absentees added by the transaction"><figcaption>Figure 21. Attendance of the closed session: absentees added by the transaction</figcaption></figure><h2>6.4 sp_start_session (Stored procedure)</h2><p><b>Business rule:</b> Only one session per class per day; the class must have enrolled students.</p><p><b>Where it runs:</b> Instructor &gt; Sessions &gt; Start Session (api/sessions/start.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- PROCEDURE 1: sp_start_session(schedule_id, instructor_id)
+-- CC105 Transaction Map: CLASS SESSION MANAGEMENT (start of class).
+-- Business rules:
+--   * the user must exist and be an instructor or admin
+--   * the schedule must exist and have at least one enrolled student
+--   * only one session per schedule per day: if today&#x27;s session is
+--     already open it is returned, if it was closed it cannot reopen
+-- Returns the session id and a message (OUT through INOUT params).
+-- Called from: api/sessions/start.php (&quot;Start Session&quot; button).
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE sp_start_session(
+    p_schedule_id   INTEGER,
+    p_instructor_id INTEGER,
+    INOUT p_session_id INTEGER DEFAULT NULL,
+    INOUT p_message    TEXT    DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_role     VARCHAR(20);
+    v_day      VARCHAR(20);
+    v_subject  VARCHAR(100);
+    v_status   VARCHAR(10);
+    v_enrolled INTEGER;
+    v_today    VARCHAR(20) := trim(to_char(CURRENT_DATE, &#x27;Day&#x27;));
+BEGIN
+    SELECT role INTO v_role FROM app_user WHERE user_id = p_instructor_id;
+    IF v_role IS NULL THEN
+        RAISE EXCEPTION &#x27;User % does not exist&#x27;, p_instructor_id;
+    END IF;
+
+    SELECT day, subject_name INTO v_day, v_subject
+      FROM schedule WHERE schedule_id = p_schedule_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION &#x27;Schedule % does not exist&#x27;, p_schedule_id;
+    END IF;
+
+    SELECT COUNT(*) INTO v_enrolled FROM student_schedule WHERE schedule_id = p_schedule_id;
+    IF v_enrolled = 0 THEN
+        RAISE EXCEPTION &#x27;No students are enrolled in % yet&#x27;, v_subject;
+    END IF;
+
+    SELECT session_id, status INTO p_session_id, v_status
+      FROM class_session
+     WHERE schedule_id = p_schedule_id AND session_date = CURRENT_DATE;
+
+    IF FOUND THEN
+        IF v_status = &#x27;closed&#x27; THEN
+            RAISE EXCEPTION &#x27;Today&#x27;&#x27;s session of % is already closed&#x27;, v_subject;
+        END IF;
+        p_message := format(&#x27;Session %s of %s is already open&#x27;, p_session_id, v_subject);
+        RETURN;
+    END IF;
+
+    INSERT INTO class_session (schedule_id, session_date, instructor_id, status)
+    VALUES (p_schedule_id, CURRENT_DATE, p_instructor_id, &#x27;open&#x27;)
+    RETURNING session_id INTO p_session_id;
+
+    INSERT INTO audit_log (table_name, action, details)
+    VALUES (&#x27;class_session&#x27;, &#x27;STARTED&#x27;,
+            format(&#x27;Session %s of %s started by user %s&#x27;, p_session_id, v_subject, p_instructor_id));
+
+    p_message := format(&#x27;Session %s of %s started (%s students enrolled)&#x27;, p_session_id, v_subject, v_enrolled);
+    IF v_day &lt;&gt; v_today THEN
+        p_message := p_message || format(&#x27;. Note: this class is scheduled on %s, today is %s&#x27;, v_day, v_today);
+    END IF;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/sp1_start.png" alt="Start Session: new open session created by sp_start_session"><figcaption>Figure 22. Start Session: new open session created by sp_start_session</figcaption></figure><h2>6.5 sp_process_rfid_tap (Stored procedure (calls txn_record_time_in))</h2><p><b>Business rule:</b> Identifies the card, finds the open class, records time-in (via the transaction) or time-out, rejects unknown cards and double taps.</p><p><b>Where it runs:</b> Kiosk page (kiosk/index.php -&gt; api/attendance/tap.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- PROCEDURE 2: sp_process_rfid_tap(rfid_uid, session_id) -&gt; JSON result
+-- CC105 FR: &quot;Read RFID card and identify user&quot;, &quot;Record time-in and
+-- time-out&quot;. This is the kiosk entry point. It CALLS the transaction
+-- txn_record_time_in.
+--   * unknown card            -&gt; logged in audit_log, rejected
+--   * kiosk bound to a room session (p_session_id given): that session is
+--     used, so a student tapping into a class they are not enrolled in
+--     makes txn_record_time_in ROLL BACK (anti-proxy rule)
+--   * otherwise the student&#x27;s open session today is used; none -&gt; rejected
+--   * first tap               -&gt; CALL txn_record_time_in (Present/Late)
+--   * tap again within 1 min  -&gt; ignored (double tap)
+--   * later tap               -&gt; time_out recorded
+--   * after time-out          -&gt; attendance already complete
+-- Called from: api/attendance/tap.php (kiosk screen / ESP32 reader).
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE sp_process_rfid_tap(
+    p_rfid_uid     VARCHAR,
+    p_session_id   INTEGER DEFAULT NULL,
+    INOUT p_result JSON DEFAULT NULL)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_uid        VARCHAR(50) := upper(regexp_replace(coalesce(p_rfid_uid, &#x27;&#x27;), &#x27;[^0-9A-Fa-f]&#x27;, &#x27;&#x27;, &#x27;g&#x27;));
+    v_student_id INTEGER;
+    v_name       VARCHAR(100);
+    v_session_id INTEGER;
+    v_subject    VARCHAR(100);
+    v_start      TIME;
+    v_att_id     INTEGER;
+    v_time_in    TIME;
+    v_time_out   TIME;
+    v_status     VARCHAR(20);
+    v_txn        TEXT;
+BEGIN
+    SELECT student_id, student_name INTO v_student_id, v_name
+      FROM student WHERE rfid_uid = v_uid;
+
+    IF NOT FOUND THEN
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;student&#x27;, &#x27;UNKNOWN_CARD&#x27;, format(&#x27;Unregistered card %s was tapped&#x27;, v_uid));
+        p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;UNKNOWN&#x27;,
+                    &#x27;message&#x27;, format(&#x27;Card %s is not registered&#x27;, v_uid));
+        RETURN;
+    END IF;
+
+    IF p_session_id IS NOT NULL THEN
+        -- kiosk is set to one classroom session
+        SELECT cs.session_id, sch.subject_name, sch.start_time
+          INTO v_session_id, v_subject, v_start
+          FROM class_session cs
+          JOIN schedule sch ON sch.schedule_id = cs.schedule_id
+         WHERE cs.session_id = p_session_id
+           AND cs.session_date = CURRENT_DATE
+           AND cs.status = &#x27;open&#x27;;
+    ELSE
+        -- the student&#x27;s open class today (closest start time first)
+        SELECT cs.session_id, sch.subject_name, sch.start_time
+          INTO v_session_id, v_subject, v_start
+          FROM class_session cs
+          JOIN schedule sch          ON sch.schedule_id = cs.schedule_id
+          JOIN student_schedule ss   ON ss.schedule_id = cs.schedule_id
+         WHERE ss.student_id = v_student_id
+           AND cs.session_date = CURRENT_DATE
+           AND cs.status = &#x27;open&#x27;
+         ORDER BY abs(EXTRACT(EPOCH FROM (sch.start_time - LOCALTIME)))
+         LIMIT 1;
+    END IF;
+
+    IF v_session_id IS NULL THEN
+        p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;NO_SESSION&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;message&#x27;, &#x27;No open class session for you right now&#x27;);
+        RETURN;
+    END IF;
+
+    SELECT attendance_id, time_in, time_out, status
+      INTO v_att_id, v_time_in, v_time_out, v_status
+      FROM attendance
+     WHERE student_id = v_student_id AND session_id = v_session_id;
+
+    IF NOT FOUND THEN
+        CALL txn_record_time_in(v_student_id, v_session_id, v_txn);
+        IF v_txn LIKE &#x27;ROLLBACK%&#x27; THEN
+            p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;ERROR&#x27;, &#x27;student&#x27;, v_name,
+                        &#x27;message&#x27;, v_txn);
+            RETURN;
+        END IF;
+        SELECT time_in, status INTO v_time_in, v_status
+          FROM attendance WHERE student_id = v_student_id AND session_id = v_session_id;
+        p_result := json_build_object(&#x27;ok&#x27;, true, &#x27;action&#x27;, &#x27;TIME_IN&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;student_id&#x27;, v_student_id, &#x27;subject&#x27;, v_subject, &#x27;status&#x27;, v_status,
+                    &#x27;time&#x27;, to_char(v_time_in, &#x27;HH12:MI AM&#x27;),
+                    &#x27;minutes_late&#x27;, fn_minutes_late(v_start, v_time_in),
+                    &#x27;message&#x27;, format(&#x27;Time-in recorded (%s)&#x27;, v_status));
+    ELSIF v_status = &#x27;Absent&#x27; THEN
+        p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;ABSENT&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;message&#x27;, &#x27;You were already marked absent for this class&#x27;);
+    ELSIF v_time_out IS NULL AND LOCALTIME - v_time_in &lt; INTERVAL &#x27;1 minute&#x27; THEN
+        p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;DUPLICATE&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;message&#x27;, format(&#x27;Already timed in at %s&#x27;, to_char(v_time_in, &#x27;HH12:MI AM&#x27;)));
+    ELSIF v_time_out IS NULL THEN
+        UPDATE attendance SET time_out = LOCALTIME(0)
+         WHERE attendance_id = v_att_id
+        RETURNING time_out INTO v_time_out;
+        p_result := json_build_object(&#x27;ok&#x27;, true, &#x27;action&#x27;, &#x27;TIME_OUT&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;student_id&#x27;, v_student_id, &#x27;subject&#x27;, v_subject, &#x27;status&#x27;, v_status,
+                    &#x27;time&#x27;, to_char(v_time_out, &#x27;HH12:MI AM&#x27;),
+                    &#x27;message&#x27;, &#x27;Time-out recorded&#x27;);
+    ELSE
+        p_result := json_build_object(&#x27;ok&#x27;, false, &#x27;action&#x27;, &#x27;DONE&#x27;, &#x27;student&#x27;, v_name,
+                    &#x27;message&#x27;, format(&#x27;Attendance already complete (out at %s)&#x27;, to_char(v_time_out, &#x27;HH12:MI AM&#x27;)));
+    END IF;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/sp2_timeout.png" alt="Kiosk: second tap records time-out"><figcaption>Figure 23. Kiosk: second tap records time-out</figcaption></figure><figure><img src="screenshots/sp2_unknown.png" alt="Kiosk: unknown card rejected and logged"><figcaption>Figure 24. Kiosk: unknown card rejected and logged</figcaption></figure><h2>6.6 sp_attendance_report (Stored procedure)</h2><p><b>Business rule:</b> Per-student Present/Late/Absent counts and attendance rate for a class and date range; validates the range.</p><p><b>Where it runs:</b> Reports screen (api/reports/attendance.php): CALL then FETCH ALL FROM rpt.</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- PROCEDURE 3: sp_attendance_report(schedule_id, date_from, date_to, cursor)
+-- CC105 FR: &quot;Generate reports&quot; (Attendance Report output view).
+-- Opens a cursor with one row per enrolled student: counts of
+-- Present / Late / Absent, total minutes late and the attendance rate
+-- from fn_attendance_rate(); students below 80% are flagged.
+-- Business rules: the schedule must exist and the date range must be
+-- valid (from &lt;= to).
+-- Called from: api/reports/attendance.php (Reports screen), which runs
+--   CALL sp_attendance_report(...,&#x27;rpt&#x27;); FETCH ALL FROM rpt;
+-- =====================================================================
+CREATE OR REPLACE PROCEDURE sp_attendance_report(
+    p_schedule_id  INTEGER,
+    p_date_from    DATE,
+    p_date_to      DATE,
+    INOUT p_cursor REFCURSOR DEFAULT &#x27;rpt&#x27;)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM schedule WHERE schedule_id = p_schedule_id) THEN
+        RAISE EXCEPTION &#x27;Schedule % does not exist&#x27;, p_schedule_id;
+    END IF;
+
+    IF p_date_from IS NOT NULL AND p_date_to IS NOT NULL AND p_date_from &gt; p_date_to THEN
+        RAISE EXCEPTION &#x27;Date &quot;from&quot; (%) must not be after date &quot;to&quot; (%)&#x27;, p_date_from, p_date_to;
+    END IF;
+
+    OPEN p_cursor FOR
+        SELECT s.student_id,
+               s.student_name,
+               COUNT(a.attendance_id) FILTER (WHERE a.status = &#x27;Present&#x27;) AS present,
+               COUNT(a.attendance_id) FILTER (WHERE a.status = &#x27;Late&#x27;)    AS late,
+               COUNT(a.attendance_id) FILTER (WHERE a.status = &#x27;Absent&#x27;)  AS absent,
+               COALESCE(SUM(fn_minutes_late(sch.start_time, a.time_in))
+                        FILTER (WHERE a.status = &#x27;Late&#x27;), 0)              AS minutes_late,
+               fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) AS rate,
+               fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) &lt; 80 AS at_risk
+          FROM student_schedule ss
+          JOIN student  s   ON s.student_id = ss.student_id
+          JOIN schedule sch ON sch.schedule_id = ss.schedule_id
+          LEFT JOIN class_session cs
+                 ON cs.schedule_id = ss.schedule_id
+                AND cs.status = &#x27;closed&#x27;
+                AND (p_date_from IS NULL OR cs.session_date &gt;= p_date_from)
+                AND (p_date_to   IS NULL OR cs.session_date &lt;= p_date_to)
+          LEFT JOIN attendance a
+                 ON a.session_id = cs.session_id
+                AND a.student_id = s.student_id
+         WHERE ss.schedule_id = p_schedule_id
+         GROUP BY s.student_id, s.student_name
+         ORDER BY s.student_name;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/sp3_report.png" alt="Reports: attendance summary from sp_attendance_report"><figcaption>Figure 25. Reports: attendance summary from sp_attendance_report</figcaption></figure><h2>6.7 trg_attendance_before_insert (Trigger (BEFORE INSERT))</h2><p><b>Business rule:</b> Session must be open, student must be enrolled; date copied from the session; status set Present/Late/Absent.</p><p><b>Where it runs:</b> Fires on every kiosk time-in and on every absent row added by txn_close_session.</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRIGGER 1: trg_attendance_before_insert  (BEFORE INSERT ON attendance)
+-- Business rules enforced on every RFID tap / absent marking:
+--   1. The class session must exist and still be OPEN.
+--   2. The student must be enrolled in the schedule of that session
+--      (stops proxy taps into classes the student does not have).
+--   3. attendance.date is copied from the session date (cannot be faked).
+--   4. Status is set automatically: no time_in -&gt; Absent,
+--      otherwise fn_is_late() decides Late or Present.
+-- Fires from: txn_record_time_in (kiosk tap) and txn_close_session.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION trg_fn_attendance_before_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_status      VARCHAR(10);
+    v_date        DATE;
+    v_schedule_id INTEGER;
+BEGIN
+    SELECT status, session_date, schedule_id
+      INTO v_status, v_date, v_schedule_id
+      FROM class_session
+     WHERE session_id = NEW.session_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION &#x27;Class session % does not exist&#x27;, NEW.session_id;
+    END IF;
+
+    IF v_status = &#x27;closed&#x27; THEN
+        RAISE EXCEPTION &#x27;Class session % is already closed&#x27;, NEW.session_id;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM student_schedule
+                    WHERE student_id = NEW.student_id
+                      AND schedule_id = v_schedule_id) THEN
+        RAISE EXCEPTION &#x27;Student % is not enrolled in this class&#x27;, NEW.student_id;
+    END IF;
+
+    NEW.date := v_date;
+
+    IF NEW.time_in IS NULL THEN
+        NEW.status   := &#x27;Absent&#x27;;
+        NEW.time_out := NULL;
+    ELSIF fn_is_late(NEW.session_id, NEW.time_in) THEN
+        NEW.status := &#x27;Late&#x27;;
+    ELSE
+        NEW.status := &#x27;Present&#x27;;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_attendance_before_insert ON attendance;
+CREATE TRIGGER trg_attendance_before_insert
+BEFORE INSERT ON attendance
+FOR EACH ROW
+EXECUTE FUNCTION trg_fn_attendance_before_insert();</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/trg1_effect.png" alt="Attendance list: Present/Late set automatically by the trigger"><figcaption>Figure 26. Attendance list: Present/Late set automatically by the trigger</figcaption></figure><h2>6.8 trg_attendance_before_update (Trigger (BEFORE UPDATE))</h2><p><b>Business rule:</b> A time-out cannot be overwritten or be before time-in; marking Absent clears times; changing time-in recomputes status.</p><p><b>Where it runs:</b> Kiosk second tap, txn_close_session auto time-out, instructor status correction (api/attendance/update.php).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRIGGER 2: trg_attendance_before_update  (BEFORE UPDATE ON attendance)
+-- Business rules when attendance is changed (time-out tap or an
+-- instructor correcting a record):
+--   1. The attendance date and session can never be changed.
+--   2. A recorded time-out cannot be overwritten by another tap.
+--   3. Time-out cannot be earlier than time-in.
+--   4. Marking a record Absent clears its times; changing time_in
+--      re-computes Present/Late with fn_is_late().
+-- Fires from: sp_process_rfid_tap (2nd tap = time-out),
+--             txn_close_session (auto time-out) and
+--             api/attendance/update.php (instructor correction).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION trg_fn_attendance_before_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.date       := OLD.date;
+    NEW.session_id := OLD.session_id;
+    NEW.student_id := OLD.student_id;
+
+    -- instructor marks the student absent
+    IF NEW.status = &#x27;Absent&#x27; THEN
+        NEW.time_in  := NULL;
+        NEW.time_out := NULL;
+        RETURN NEW;
+    END IF;
+
+    IF OLD.time_out IS NOT NULL AND NEW.time_out IS DISTINCT FROM OLD.time_out THEN
+        RAISE EXCEPTION &#x27;Time-out was already recorded at %&#x27;, OLD.time_out;
+    END IF;
+
+    IF NEW.time_in IS NULL AND NEW.status &lt;&gt; &#x27;Absent&#x27; THEN
+        RAISE EXCEPTION &#x27;A Present or Late record needs a time-in&#x27;;
+    END IF;
+
+    IF NEW.time_out IS NOT NULL AND NEW.time_out &lt; NEW.time_in THEN
+        RAISE EXCEPTION &#x27;Time-out (%) cannot be earlier than time-in (%)&#x27;, NEW.time_out, NEW.time_in;
+    END IF;
+
+    IF NEW.time_in IS DISTINCT FROM OLD.time_in THEN
+        NEW.status := CASE WHEN fn_is_late(NEW.session_id, NEW.time_in) THEN &#x27;Late&#x27; ELSE &#x27;Present&#x27; END;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_attendance_before_update ON attendance;
+CREATE TRIGGER trg_attendance_before_update
+BEFORE UPDATE ON attendance
+FOR EACH ROW
+EXECUTE FUNCTION trg_fn_attendance_before_update();</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/trg2_effect.png" alt="Instructor marks a student Absent: the trigger clears time-in and time-out"><figcaption>Figure 27. Instructor marks a student Absent: the trigger clears time-in and time-out</figcaption></figure><h2>6.9 trg_student_after_update (Trigger (AFTER UPDATE))</h2><p><b>Business rule:</b> Every card replacement or name change is written to audit_log (card misuse tracking).</p><p><b>Where it runs:</b> Admin &gt; Students &gt; Edit (api/students/update.php); visible on Admin &gt; Audit Log.</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- TRIGGER 3: trg_student_after_update  (AFTER UPDATE ON student)
+-- Business rule (CC105 Security Risks: &quot;RFID card misuse&quot; -&gt; activity
+-- logs): every time a student&#x27;s RFID card or name is changed, a row is
+-- written to audit_log so lost/replaced cards can be traced.
+-- Fires from: api/students/update.php (Edit Student form).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION trg_fn_student_after_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.rfid_uid IS DISTINCT FROM OLD.rfid_uid THEN
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;student&#x27;, &#x27;RFID_CHANGED&#x27;,
+                format(&#x27;Student %s (%s): card %s replaced by %s&#x27;,
+                       NEW.student_id, NEW.student_name, OLD.rfid_uid, NEW.rfid_uid));
+    END IF;
+
+    IF NEW.student_name IS DISTINCT FROM OLD.student_name THEN
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES (&#x27;student&#x27;, &#x27;NAME_CHANGED&#x27;,
+                format(&#x27;Student %s: name &quot;%s&quot; changed to &quot;%s&quot;&#x27;,
+                       NEW.student_id, OLD.student_name, NEW.student_name));
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_student_after_update ON student;
+CREATE TRIGGER trg_student_after_update
+AFTER UPDATE ON student
+FOR EACH ROW
+EXECUTE FUNCTION trg_fn_student_after_update();</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/trg3_effect.png" alt="Audit Log after changing a student&#x27;s RFID card"><figcaption>Figure 28. Audit Log after changing a student&#x27;s RFID card</figcaption></figure><h2>6.10 fn_minutes_late (Function)</h2><p><b>Business rule:</b> Minutes after the scheduled start a student arrived (0 if on time).</p><p><b>Where it runs:</b> Minutes Late column (api/attendance/list.php), kiosk result, report total; used by fn_is_late.</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- FUNCTION 1: fn_minutes_late(start_time, time_in) -&gt; INTEGER
+-- Business rule: how many minutes a student arrived after the class
+-- started (0 if on time or early, 0 if no time-in / absent).
+-- Used by: fn_is_late (late rule), api/attendance/list.php (Minutes Late
+--          column on the Attendance screen) and the kiosk result.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION fn_minutes_late(p_start_time TIME, p_time_in TIME)
+RETURNS INTEGER
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+BEGIN
+    IF p_start_time IS NULL OR p_time_in IS NULL THEN
+        RETURN 0;
+    END IF;
+    RETURN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (p_time_in - p_start_time)) / 60))::INTEGER;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/trg1_effect.png" alt="Minutes Late column computed by fn_minutes_late"><figcaption>Figure 29. Minutes Late column computed by fn_minutes_late</figcaption></figure><h2>6.11 fn_is_late (Function)</h2><p><b>Business rule:</b> Late = more than 15 minutes (grace period) after the class start.</p><p><b>Where it runs:</b> Called by both attendance triggers on every tap.</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- FUNCTION 2: fn_is_late(session_id, time_in, grace_minutes) -&gt; BOOLEAN
+-- Business rule (CC105 FR &quot;Detect late attendance&quot;): a student is LATE
+-- when they tap more than the grace period (default 15 minutes) after
+-- the scheduled start time of the class session.
+-- Used by: trg_attendance_before_insert / trg_attendance_before_update
+--          to set attendance.status automatically on every RFID tap.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION fn_is_late(p_session_id INTEGER,
+                                      p_time_in    TIME,
+                                      p_grace_minutes INTEGER DEFAULT 15)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    v_start TIME;
+BEGIN
+    SELECT sch.start_time INTO v_start
+      FROM class_session cs
+      JOIN schedule sch ON sch.schedule_id = cs.schedule_id
+     WHERE cs.session_id = p_session_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION &#x27;Class session % does not exist&#x27;, p_session_id;
+    END IF;
+
+    RETURN fn_minutes_late(v_start, p_time_in) &gt; p_grace_minutes;
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/txn2_commit.png" alt="Kiosk result showing the Late/Present status decided by fn_is_late"><figcaption>Figure 30. Kiosk result showing the Late/Present status decided by fn_is_late</figcaption></figure><h2>6.12 fn_attendance_rate (Function)</h2><p><b>Business rule:</b> Attendance rate = (Present + Late) / closed sessions x 100; below 80% is flagged at risk.</p><p><b>Where it runs:</b> Rate and At Risk columns of the Reports screen (inside sp_attendance_report).</p><p><b>Code:</b></p><pre>-- =====================================================================
+-- FUNCTION 3: fn_attendance_rate(student_id, schedule_id, from, to) -&gt; NUMERIC
+-- Business rule: attendance rate = (Present + Late) / closed sessions
+-- of the class x 100, optionally inside a date range. Used to flag
+-- students with poor attendance (below 80%).
+-- Used by: sp_attendance_report (Rate column on the Reports screen).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION fn_attendance_rate(p_student_id  INTEGER,
+                                              p_schedule_id INTEGER,
+                                              p_date_from   DATE DEFAULT NULL,
+                                              p_date_to     DATE DEFAULT NULL)
+RETURNS NUMERIC(5,2)
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    v_total    INTEGER;
+    v_attended INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO v_total
+      FROM class_session cs
+     WHERE cs.schedule_id = p_schedule_id
+       AND cs.status = &#x27;closed&#x27;
+       AND (p_date_from IS NULL OR cs.session_date &gt;= p_date_from)
+       AND (p_date_to   IS NULL OR cs.session_date &lt;= p_date_to);
+
+    IF v_total = 0 THEN
+        RETURN 0;
+    END IF;
+
+    SELECT COUNT(*) INTO v_attended
+      FROM attendance a
+      JOIN class_session cs ON cs.session_id = a.session_id
+     WHERE a.student_id = p_student_id
+       AND cs.schedule_id = p_schedule_id
+       AND cs.status = &#x27;closed&#x27;
+       AND a.status IN (&#x27;Present&#x27;, &#x27;Late&#x27;)
+       AND (p_date_from IS NULL OR cs.session_date &gt;= p_date_from)
+       AND (p_date_to   IS NULL OR cs.session_date &lt;= p_date_to);
+
+    RETURN ROUND(v_attended * 100.0 / v_total, 2);
+END;
+$$;</pre><p><b>Proof (before/after, run from the system):</b></p><figure><img src="screenshots/sp3_report.png" alt="Rate column computed by fn_attendance_rate"><figcaption>Figure 31. Rate column computed by fn_attendance_rate</figcaption></figure><h2>Helper function (not one of the 12 objects): fn_can_manage_session</h2>
+<p><b>Business rule:</b> A class session is managed by the instructor who started it
+(<code>class_session.instructor_id</code>) or by any admin. Its attendance rows follow the session.</p>
+<p><b>Where it runs:</b> txn_close_session (who may close), and the API before showing or correcting attendance
+(attendance/list.php and attendance/update.php return 403 for someone else's class, 404 for an unknown one) and when
+listing sessions (sessions/list.php). The rule is written once here, so every screen applies the same check.</p>
+<p><b>Code:</b></p><pre>-- =====================================================================
+-- HELPER: fn_can_manage_session(user_id, session_id) -&gt; BOOLEAN
+-- The one place for the ownership rule (a helper, not one of the 12
+-- graded objects).
+--   Session owner = the instructor who started the class session
+--   (class_session.instructor_id). Any instructor may start any class;
+--   starting it makes them the owner.
+--   * admin       -&gt; may manage every session
+--   * instructor  -&gt; may manage only the sessions they own
+--   * attendance rows belong to the owner of their session
+-- The role is read from app_user on every call, so a demoted or deleted
+-- user loses access at once. Unknown user or session -&gt; FALSE.
+-- Used by: txn_close_session, api/sessions/list.php,
+--          api/attendance/list.php, api/attendance/update.php
+--          (through require_session_access in includes/auth.php).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION fn_can_manage_session(p_user_id    INTEGER,
+                                                 p_session_id INTEGER)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+          FROM app_user u
+          JOIN class_session cs ON cs.session_id = p_session_id
+         WHERE u.user_id = p_user_id
+           AND (u.role = &#x27;admin&#x27; OR cs.instructor_id = u.user_id)
+    );
+$$;</pre><h1>VII. Test Cases</h1><table class="grid"><tr><th>ID</th><th>Test</th><th>Input</th><th>Expected result</th><th>Result</th></tr><tr><td>T01</td><td>Login with wrong password</td><td>admin / wrong</td><td>Error 'Wrong username or password'</td><td>Pass</td></tr><tr><td>T02</td><td>Login as admin</td><td>admin / admin123</td><td>Admin dashboard opens</td><td>Pass</td></tr><tr><td>T03</td><td>Instructor opens admin page</td><td>mreyes -&gt; admin/users.php</td><td>Redirected to instructor dashboard</td><td>Pass</td></tr><tr><td>T04</td><td>Register student (valid)</td><td>new ID, new card, 2 classes</td><td>COMMIT, student listed with 2 classes</td><td>Pass</td></tr><tr><td>T05</td><td>Register student, card already used</td><td>card A1B2C3D4</td><td>ROLLBACK, student not created</td><td>Pass</td></tr><tr><td>T06</td><td>Edit student card to one already used</td><td>card of another student</td><td>Error, nothing changed</td><td>Pass</td></tr><tr><td>T07</td><td>Edit student card (valid)</td><td>new card UID</td><td>Saved; RFID_CHANGED in audit log</td><td>Pass</td></tr><tr><td>T08</td><td>Add schedule with end before start</td><td>10:00 - 09:00</td><td>Error 'End time must be after start time'</td><td>Pass</td></tr><tr><td>T09</td><td>Delete schedule that has sessions</td><td>CC105 schedule</td><td>Blocked (ON DELETE RESTRICT)</td><td>Pass</td></tr><tr><td>T10</td><td>Delete instructor with sessions</td><td>mreyes</td><td>Blocked (ON DELETE RESTRICT)</td><td>Pass</td></tr><tr><td>T11</td><td>Start session</td><td>class with students</td><td>Session opened (sp_start_session)</td><td>Pass</td></tr><tr><td>T12</td><td>Kiosk tap, enrolled student</td><td>registered card</td><td>Time-in, Present or Late</td><td>Pass</td></tr><tr><td>T13</td><td>Kiosk tap again within 1 minute</td><td>same card</td><td>'Already timed in' (no change)</td><td>Pass</td></tr><tr><td>T14</td><td>Kiosk tap later</td><td>same card</td><td>Time-out recorded</td><td>Pass</td></tr><tr><td>T15</td><td>Kiosk unknown card</td><td>FFFFFFFF</td><td>'Card not registered', logged</td><td>Pass</td></tr><tr><td>T16</td><td>Kiosk tap, no open class</td><td>student with no open session</td><td>'No open class session'</td><td>Pass</td></tr><tr><td>T17</td><td>Close session</td><td>open session</td><td>COMMIT, absentees added</td><td>Pass</td></tr><tr><td>T18</td><td>Close session again</td><td>same session</td><td>ROLLBACK 'already closed'</td><td>Pass</td></tr><tr><td>T19</td><td>Instructor closes another instructor's session</td><td>jsantos closes mreyes' session</td><td>ROLLBACK</td><td>Pass</td></tr><tr><td>T20</td><td>Report with valid range</td><td>CC105, Nov 1 - Dec 31</td><td>Counts and rate per student</td><td>Pass</td></tr><tr><td>T21</td><td>Report with from &gt; to</td><td>Dec 31 - Nov 1</td><td>Error from sp_attendance_report</td><td>Pass</td></tr><tr><td>T22</td><td>API without login</td><td>GET api/students/list.php</td><td>401 'Please log in'</td><td>Pass</td></tr><tr><td>T23</td><td>Instructor views another instructor's attendance</td><td>jsantos -&gt; attendance of mreyes' session</td><td>403 'This is not your class session', no rows</td><td>Pass</td></tr><tr><td>T24</td><td>Instructor corrects another instructor's attendance</td><td>jsantos -&gt; attendance row of another class</td><td>403, row unchanged</td><td>Pass</td></tr><tr><td>T25</td><td>Attendance of a session that does not exist</td><td>unknown session_id</td><td>404 'Class session not found'</td><td>Pass</td></tr></table><h1>VIII. Installation and Setup</h1>
+<ol><li>Create a free project at supabase.com. Open SQL Editor, paste IM101_PRXSolid_Database.sql and run it.</li>
+<li>In Supabase: Connect &gt; Session pooler. Copy host, port, user and password.</li>
+<li>Copy includes/config.sample.php to includes/config.php and fill in the values.</li>
+<li>Run start.bat (PHP built-in server with pdo_pgsql) and open http://localhost:8000/public/</li>
+<li>Kiosk: http://localhost:8000/kiosk/ on the PC with the USB RFID reader.</li>
+<li>Accounts: admin / admin123 (admin), mreyes / instructor123 (instructor).</li></ol>
+<h1>IX. Members and Roles</h1>
+<table class="grid"><tr><th>Member</th><th>Role in IM101</th></tr>
+<tr><td>Dhruv Jae E. Guboc (Leader)</td><td>Project lead, database design, transactions and stored procedures, Supabase setup</td></tr>
+<tr><td>Joshua Ralph D. Tamparong</td><td>Front end (Admin and Instructor screens, kiosk), triggers</td></tr>
+<tr><td>Paulo Gabriel O. Limit</td><td>PHP API, functions, report module</td></tr>
+<tr><td>Cesar John Loyd E. Cuito</td><td>Documentation, slides, testing and test cases</td></tr></table>
+<p>Every member studied all twelve database objects for the individual Q&amp;A.</p>
+<h1>X. Curriculum Vitae</h1><div class="cv"><h3>DHRUV JAE E. GUBOC</h3>
+<p>Address: Brgy. Sarmiento, Masagana Zone 1, Parang,</p>
+<p>Maguindanao Del Norte, 9600</p>
+<p>Mobile No.: 09382630910</p>
+<p>Email: dhruvjae.guboc@hcdc.edu.ph</p>
+<p><b>OBJECTIVE:</b></p>
+<p>To become a skilled Network Engineer, Data Analyst, and Front-End/Back-End Developer, capable of building efficient systems, analyzing data, and developing user-friendly applications. I want to be part of a team that values innovation, collaboration, and continuous learning. I aim to strengthen my technical and problem-solving skills and use them to improve system performance, support data-driven decisions, and contribute to the company’s growth. I am willing to think critically and share ideas that can help achieve organizational goals.</p>
+<p><b>SUMMARY OF QUALIFICATIONS:</b></p>
+<p>I have basic knowledge in networking, data analysis, and both front-end and back-end development. I am familiar with programming concepts and continue to improve my technical skills in areas such as web development, databases, and system management. I have experience creating simple user interfaces and working with development tools. I am focused, adaptable, and able to work under pressure while contributing practical and creative solutions to projects.</p>
+<p><b>EDUCATIONAL BACKGROUND:</b></p>
+<p>College: Bachelor of Science in Information Technology</p>
+<p>Holy Cross of Davao College</p>
+<p>Sta. Ana Avenue, Davao City</p>
+<p>Senior High School: General Academic Strand (GAS) (2022-2024)</p>
+<p>ARMM Regional Science High School</p>
+<p>Brgy. Sarmiento, Parang, Maguindanao Del Norte</p>
+<p>Junior High School: ARMM Regional Science High School (2018-2022)</p>
+<p>Brgy. Sarmiento, Parang, Maguindanao Del Norte</p>
+<p>Elementary: Sarmiento Central Elementary School (2013-2018)</p>
+<p>Brgy. Sarmiento, Parang, Maguindanao Del Norte</p>
+<p><b>HONORS AND AWARDS RECEIVED:</b></p>
+<p>Grade 10                                                                                                       (2022)</p>
+<p>N/A</p>
+<p>Grade 11                                                                                                       (2023)</p>
+<p>N/A</p>
+<p>Grade 12                                                                                                       (2024)</p>
+<p>OUTSTANDING IN MEDIA ARTS</p>
+<p>OUTSTANDING CAMPUS JOURNALIST AWARD</p>
+<p>STI&#x27;s BEST IN INFORMATION &amp; COMMUNICATIONS TECHNOLOGY</p>
+<p><b>TRAININGS ATTENDED:</b></p>
+<p>N/A</p>
+<p><b>SKILLS AND ACCOMPLISHMENTS:</b></p>
+<p>Basic knowledge of network configuration and troubleshooting</p>
+<p>Familiar with data analysis concepts and tools such as spreadsheets and basic visualization</p>
+<p>Experience in front-end development using HTML, CSS, and JavaScript</p>
+<p>Basic understanding of back-end development and database integration</p>
+<p>Able to design simple, user-friendly web interfaces</p>
+<p>Strong problem-solving and critical thinking skills</p>
+<p>Completed academic projects related to web development and system design</p>
+<p><b>IMMERSION/WORK EXPERIENCED:</b></p>
+<p><b>Immersion at Brgy. Sarmiento</b></p>
+<p>NSTP Immersion at Bantay Hayop Davao</p>
+<h3>JOSHUA RALPH D. TAMPARONG</h3>
+<p>Address: Purok 15-B Km. 22 Budbud, Bunawan, Davao City</p>
+<p>8000</p>
+<p>Mobile No.: 09515500580</p>
+<p>Email: joshuaralph.tamparong@hcdc.edu.ph</p>
+<p><b>OBJECTIVE:</b></p>
+<p>To gain hands-on experience in the field of Information Technology while improving my technical and professional skills. I aim to contribute my knowledge, dedication, and willingness to learn in helping the company achieve its goals.</p>
+<p><b>SUMMARY OF QUALIFICATIONS:</b></p>
+<p>A responsible and hardworking Information Technology student with knowledge in programming, web development, networking, and computer applications. Skilled in creating simple and responsive web pages using HTML, CSS, and JavaScript. Capable of working independently or as part of a team, with good communication, problem-solving, and time management skills. Willing to learn new technologies and adapt to different working environments.</p>
+<p><b>EDUCATIONAL BACKGROUND:</b></p>
+<p>College: Bachelor of Science in Information Technology (Second Year)</p>
+<p>Holy Cross of Davao College</p>
+<p>Sta. Ana Avenue, Davao City</p>
+<p>Senior High School: Accountancy, Business, and Management (ABM) (2021-2024)</p>
+<p>Jose Maria College Foundation, Inc</p>
+<p>Philippine-Japan Friendship Highway, Sasa, Davao City, 8000 Davao del Sur</p>
+<p>Junior High School: Holy Cross of Bunawan, Inc. (2017-2021)</p>
+<p>Km. 23 Bunawan, Davao City</p>
+<p>Elementary: Daniel M. Perez Central Elementary School - SPED Center (2011-2017)</p>
+<p>Km. 23 Bunawan, Davao City</p>
+<p><b>HONOR AND AWARDS RECEIVED:</b></p>
+<p>Grade 11                                                                                                       (2021)</p>
+<p>With Honors</p>
+<p>Grade 12                                                                                                       (2022)</p>
+<p>With Honors</p>
+<p><b>TRAININGS ATTENDED:</b></p>
+<p>N/A</p>
+<p><b>SKILLS AND ACCOMPLISHMENTS:</b></p>
+<p>Knowledgeable in web development using HTML, CSS, and JavaScript</p>
+<p>Familiar with creating responsive and user-friendly web designs</p>
+<p>Basic knowledge in programming and networking</p>
+<p>Familiar with Microsoft Office Applications such as Word, Excel, and PowerPoint</p>
+<p>Able to perform basic computer troubleshooting and system maintenance</p>
+<p>Good communication, teamwork, and leadership skills</p>
+<p>Strong problem-solving and critical-thinking abilities</p>
+<p>Fast learner and adaptable to new environments and challenges</p>
+<p>Able to manage time effectively and work under pressure</p>
+<p>Responsible, disciplined, and dedicated in completing tasks</p>
+<p>Capable of working independently and collaboratively in team projects</p>
+<p>Participated in academic projects related to system design and web development</p>
+<p><b>IMMERSION/WORK EXPERIENCED:</b></p>
+<p>NSTP immersion at Bantay Hayop Davao</p>
+<h3>PAULO GABRIEL O. LIMIT</h3>
+<p>Address: 159, Santol Street, Purok Anahaw, Buhangin,</p>
+<p>Davao City</p>
+<p>Mobile No.: 09970724612</p>
+<p>Email: paulogabriel.limit@hcdc.edu.ph</p>
+<p><b>OBJECTIVE:</b></p>
+<p>To become a web developer position where I can apply my skills in web design, programming, and problem-solving to develop responsive and user-friendly websites while gaining professional experience and contributing to the success of the company.</p>
+<p><b>SUMMARY OF QUALIFICATIONS:</b></p>
+<p>I have basic knowledge in web development, database and graphical user interface development using Java and Python. Skilled in creating responsive websites, developing user-friendly applications, and applying problem-solving and coding techniques to build efficient and functional software solutions.</p>
+<p><b>EDUCATIONAL BACKGROUND:</b></p>
+<p>College: Bachelor of Science in Information Technology</p>
+<p>Holy Cross of Davao College</p>
+<p>Sta. Ana Avenue, Davao City</p>
+<p>Senior High School: Information and Communication Technology (ICT) (2022-2024)</p>
+<p>Assumption College of Davao</p>
+<p>J.P Cabaguio, Agdao, Davao City</p>
+<p>Junior High School: Assumption College of Davao (2018-2022)</p>
+<p>J.P Cabaguio, Agdao, Davao City</p>
+<p>Elementary: Child of God Learning Center Inc. (2010-2018)</p>
+<p>Purok San Vicente, Buhangin, Davao City</p>
+<p><b>HONORS AND AWARDS RECEIVED:</b></p>
+<p>Grade 10                                                                                                       (2022)</p>
+<p>N/A</p>
+<p>Grade 11                                                                                                       (2023)</p>
+<p>N/A</p>
+<p>Grade 12                                                                                                       (2024)</p>
+<p>With Honors (1st Quarter)</p>
+<p><b>TRAININGS ATTENDED:</b></p>
+<p>N/A</p>
+<p><b>SKILLS AND ACCOMPLISHMENTS:</b></p>
+<p>Basic knowledge of Web Development</p>
+<p><b>IMMERSION/WORK EXPERIENCE:</b></p>
+<p><b>Immersion at Assumption College of Davao</b></p>
+<p>NSTP immersion at Bantay Hayop Davao</p>
+<h3>CESAR JOHN LOYD E. CUITO</h3>
+<p>Address: Km 8, Block 3, Pareñas Compound, Cabantian,</p>
+<p>Davao City</p>
+<p>Mobile No.: 09753404454</p>
+<p>Email: cesarjohnloyd.cuito@hcdc.edu.ph</p>
+<p><b>OBJECTIVE:</b></p>
+<p>To become a skilled programmer and encoder by applying my knowledge while gaining hands-on experience, improving my technical skills, and contributing to the growth and success of the company.</p>
+<p><b>SUMMARY OF QUALIFICATIONS:</b></p>
+<p>I have a basic knowledge in programming and computer applications including skills in coding, troubleshooting and problem-solving. I also want to learn new technologies, improve technical abilities and am willing to gain hands-on experience in programming.</p>
+<p><b>EDUCATIONAL BACKGROUND:</b></p>
+<p>College: Bachelor of Science in Information Technology</p>
+<p>Holy Cross of Davao College</p>
+<p>Sta. Ana Avenue, Davao City</p>
+<p>Senior High School: Information and Communication Technology (ICT) (2022-2024)</p>
+<p>Pantukan National High School</p>
+<p>Kingking, Pantukan, Davao de Oro</p>
+<p>Junior High School: Pantukan National High School (2018-2022)</p>
+<p>Kingking, Pantukan, Davao de Oro</p>
+<p>Elementary: Kingking Central Elementary School (2013-2018)</p>
+<p>Kingking, Pantukan, Davao de Oro</p>
+<p><b>HONORS AND AWARDS RECEIVED:</b></p>
+<p>Grade 10                                                                                                       (2022)</p>
+<p>N/A</p>
+<p>Grade 11                                                                                                       (2023)</p>
+<p>N/A</p>
+<p>Grade 12                                                                                                       (2024)</p>
+<p>N/A</p>
+<p><b>TRAININGS ATTENDED:</b></p>
+<p>N/A</p>
+<p><b>SKILLS AND ACCOMPLISHMENTS:</b></p>
+<p>Advance knowledge of Canva</p>
+<p><b>IMMERSION/WORK EXPERIENCED:</b></p>
+<p><b>Immersion at Brgy. Kingking, Pantukan</b></p>
+<p>NSTP immersion at Bantay Hayop Davao</p></div></body></html>
