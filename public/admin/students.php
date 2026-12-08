@@ -1,0 +1,55 @@
+<?php
+$title = 'Students'; $page = 'students'; $roles = 'admin';
+require __DIR__ . '/../partials/header.php';
+?>
+<div class="page-head">
+  <div><h1>Students</h1><p class="sub">Register students, assign their RFID card and enroll them in schedules.</p></div>
+  <button type="button" class="primary" id="addBtn">Add student</button>
+</div>
+<div id="pageMsg" class="msg" role="alert"></div>
+<div class="panel">
+  <div class="toolbar">
+    <div class="field"><label for="q">Search</label><input id="q" type="search" placeholder="ID, name or RFID UID"></div>
+    <div class="field"><label for="fSched">Schedule</label><select id="fSched"></select></div>
+    <span id="count" class="sub" style="color:#666;padding-bottom:6px"></span>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student ID</th><th>Name</th><th>RFID UID</th><th>Enrolled schedules</th><th></th></tr></thead>
+    <tbody id="body"><tr><td class="empty" colspan="5">Loading...</td></tr></tbody>
+  </table></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="form" novalidate>
+    <div class="dlg-head" id="dlgTitle">Add student</div>
+    <div class="dlg-body">
+      <div id="formMsg" class="msg" role="alert"></div>
+      <div class="row">
+        <div class="field">
+          <label for="student_id">Student ID</label>
+          <input id="student_id" name="student_id" inputmode="numeric" required maxlength="10" pattern="[0-9]{1,10}">
+          <div class="hint">Numbers only, e.g. 59841389</div>
+        </div>
+        <div class="field">
+          <label for="rfid_uid">RFID card UID</label>
+          <input id="rfid_uid" name="rfid_uid" class="mono" required maxlength="50" pattern="[0-9A-Fa-f]{4,50}">
+          <div class="hint">Click here and tap the card on the reader</div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="student_name">Full name</label>
+        <input id="student_name" name="student_name" required maxlength="100" placeholder="Last name, First name M.">
+      </div>
+      <div class="field" id="schedField">
+        <label>Enroll in schedules</label>
+        <div class="checklist" id="schedList"></div>
+        <div class="hint">Saving runs txn_register_student: the student and every enrollment are saved together, or nothing is saved.</div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="submit" class="primary" id="saveBtn">Save</button>
+    </div>
+  </form>
+</dialog>
+<?php $script = 'students.js'; require __DIR__ . '/../partials/footer.php'; ?>

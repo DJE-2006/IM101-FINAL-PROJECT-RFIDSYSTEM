@@ -1,0 +1,29 @@
+/* Kiosk screen: large text for the RFID tap station */
+body.kiosk { background: #eef1f5; }
+.kiosk-wrap { max-width: 900px; margin: 0 auto; padding: 20px; }
+.kiosk-head { display: flex; justify-content: space-between; align-items: center; background: var(--navy); color: #fff; padding: 12px 18px; }
+.kiosk-head .title { font-size: 18px; font-weight: bold; }
+.kiosk-brand { display: flex; align-items: center; gap: 14px; }
+.kiosk-back { color: #fff; text-decoration: none; border: 1px solid rgba(255, 255, 255, .55); padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.kiosk-back:hover, .kiosk-back:focus-visible { background: var(--navy-dark); border-color: #fff; }
+.kiosk-head .clock { font-size: 26px; font-family: Consolas, "Courier New", monospace; }
+.kiosk-head .date { font-size: 12px; color: #c8d3e2; text-align: right; }
+.tap-box { background: #fff; border: 1px solid var(--border); border-top: 0; padding: 24px; text-align: center; }
+.tap-box .prompt { font-size: 22px; margin-bottom: 14px; }
+.kiosk-status { max-width: 560px; margin: 0 auto 14px; padding: 6px 10px; font-size: 13px; border: 1px solid; }
+.kiosk-status.ok { color: var(--ok); border-color: #9fcfaa; background: #eef8f0; }
+.kiosk-status.locked { color: var(--bad); border-color: #e3a8a2; background: #fdf0ee; }
+.tap-box input { font-size: 22px; text-align: center; max-width: 420px; font-family: Consolas, "Courier New", monospace; text-transform: uppercase; }
+.tap-box .hint { color: var(--muted); margin-top: 8px; font-size: 13px; }
+.result { margin-top: 16px; border: 2px solid var(--border); padding: 18px; background: #fff; min-height: 128px; }
+.result .name { font-size: 28px; font-weight: bold; }
+.result .detail { font-size: 18px; margin-top: 6px; }
+.result .note { color: var(--muted); margin-top: 6px; font-size: 13px; }
+.result.Present { border-color: var(--ok); background: #eef8f0; }
+.result.Late { border-color: var(--warn); background: #fdf7e6; }
+.result.out { border-color: var(--navy); background: #eef3fa; }
+.result.error { border-color: var(--bad); background: #fdf0ee; }
+.result.error .name { color: var(--bad); }
+.result.idle { color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.kiosk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+@media (max-width: 700px) { .kiosk-grid { grid-template-columns: 1fr; } }

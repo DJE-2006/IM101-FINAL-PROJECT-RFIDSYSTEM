@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IM101 PRX Solid - RFID Attendance Monitoring System</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #ccc; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #1d2430; }
+  .slide { width: 1280px; height: 720px; background: #fff; position: relative; overflow: hidden;
+           margin: 0 auto 20px; page-break-after: always; padding: 56px 64px 60px; }
+  @media print { html, body { background: #fff; } .slide { margin: 0; } }
+  .bar { position: absolute; left: 0; top: 0; width: 100%; height: 10px; background: #1f3a5f; }
+  .foot { position: absolute; left: 64px; right: 64px; bottom: 22px; display: flex; justify-content: space-between;
+          font-size: 13px; color: #6b7480; border-top: 1px solid #d0d4da; padding-top: 8px; }
+  .kicker { font-size: 15px; font-weight: bold; color: #1f3a5f; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  h1 { font-size: 40px; margin: 0 0 18px; }
+  h2 { font-size: 22px; margin: 0 0 10px; color: #1f3a5f; }
+  p, li { font-size: 21px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 26px; }
+  li { margin-bottom: 7px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; }
+  .box { border: 1px solid #c5c9cf; padding: 16px 18px; background: #f7f8fa; }
+  .box h2 { font-size: 19px; }
+  .box p, .box li { font-size: 16.5px; line-height: 1.4; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #c5c9cf; padding: 7px 10px; text-align: left; font-size: 15.5px; vertical-align: top; }
+  th { background: #1f3a5f; color: #fff; }
+  tr:nth-child(even) td { background: #f5f6f8; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: .92em; }
+  .ok { color: #1e7b34; font-weight: bold; } .bad { color: #b42318; font-weight: bold; }
+  .shot { border: 1px solid #9aa3ae; width: 100%; display: block; }
+  .cap { font-size: 13px; color: #5a6472; margin-top: 5px; }
+  /* title slide */
+  .title { background: #1f3a5f; color: #fff; padding: 80px 90px; }
+  .title .kicker { color: #c8d3e2; }
+  .title h1 { font-size: 54px; line-height: 1.15; margin-bottom: 14px; }
+  .title .sub { font-size: 24px; color: #dbe4f0; margin-bottom: 44px; }
+  .title table { width: auto; }
+  .title td { border: 0; color: #fff; font-size: 20px; padding: 3px 28px 3px 0; background: transparent !important; }
+  .title td:first-child { color: #b9c7da; }
+  .flow { display: flex; align-items: center; gap: 12px; margin: 18px 0 26px; }
+  .flow .n { border: 2px solid #1f3a5f; padding: 12px 14px; font-size: 17px; text-align: center; min-width: 150px; background: #fff; }
+  .flow .n b { display: block; font-size: 18px; color: #1f3a5f; }
+  .flow .a { font-size: 26px; color: #1f3a5f; }
+  .time { display: inline-block; background: #e9ecf0; border: 1px solid #c5c9cf; padding: 1px 8px; font-size: 14px; margin-left: 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide title">
+  <div class="kicker">IM101 Final Project &middot; Project Stage: Implementation</div>
+  <h1>RFID Attendance<br>Monitoring System</h1>
+  <div class="sub">Holy Cross of Davao College &middot; CC105 / IM101 &middot; BSIT 2A</div>
+  <table>
+    <tr><td>Group</td><td><b>PRX Solid</b></td></tr>
+    <tr><td>Members</td><td>Dhruv Jae E. Guboc <b>(Team Leader)</b></td></tr>
+    <tr><td></td><td>Joshua Ralph D. Tamparong</td></tr>
+    <tr><td></td><td>Paulo Gabriel O. Limit</td></tr>
+    <tr><td></td><td>Cesar John Loyd E. Cuito</td></tr>
+    <tr><td>Date</td><td>December 2026</td></tr>
+  </table>
+</section>
+
+<!-- 2. Client and problem -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Introduction <span class="time">2 min</span></div>
+  <h1>The client and the problem</h1>
+  <div class="cols">
+    <div>
+      <h2>Client: Holy Cross of Davao College</h2>
+      <p>Attendance is taken by roll call or a paper sheet, then copied to a spreadsheet and computed by hand.</p>
+      <h2 style="margin-top:18px">Current process</h2>
+      <ul>
+        <li>Instructor prepares the sheet</li>
+        <li>Students sign or answer roll call</li>
+        <li>Records kept on paper or a spreadsheet</li>
+        <li>Reports computed manually</li>
+      </ul>
+    </div>
+    <div>
+      <table>
+        <tr><th>Problem</th><th>Impact</th></tr>
+        <tr><td>Manual recording</td><td>Time-consuming, takes class time</td></tr>
+        <tr><td>No central database</td><td>Hard to find past records</td></tr>
+        <tr><td>Proxy attendance</td><td>Inaccurate data</td></tr>
+        <tr><td>Manual computation</td><td>Error-prone late/absent counts</td></tr>
+        <tr><td>No analytics</td><td>Hard to spot at-risk students</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>2</span></div>
+</section>
+
+<!-- 3. Proposed system -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Introduction</div>
+  <h1>Proposed system</h1>
+  <div class="flow">
+    <div class="n"><b>RFID card</b>student taps</div><div class="a">&rarr;</div>
+    <div class="n"><b>Reader</b>USB / ESP32 + RC522</div><div class="a">&rarr;</div>
+    <div class="n"><b>Kiosk + Web app</b>PHP 8, JavaScript</div><div class="a">&rarr;</div>
+    <div class="n"><b>PostgreSQL</b>Supabase (cloud)</div>
+  </div>
+  <div class="cols3">
+    <div class="box"><h2>Students</h2><ul><li>Tap card to time in and time out</li><li>Status is set automatically: Present, Late (&gt;15 min) or Absent</li></ul></div>
+    <div class="box"><h2>Instructors</h2><ul><li>Start and close class sessions</li><li>Watch attendance live, correct a record</li><li>Attendance report</li></ul></div>
+    <div class="box"><h2>Administrator</h2><ul><li>Full CRUD: students and cards, schedules and enrollment, user accounts</li><li>Reports and activity log</li></ul></div>
+  </div>
+  <p style="font-size:17px;margin-top:18px;color:#5a6472">Why Supabase: a free managed PostgreSQL database, so there is no server to buy or maintain. PostgreSQL is allowed by the project rules.</p>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>3</span></div>
+</section>
+
+<!-- 4. ERD -->
+<section class="slide" style="padding-top:40px"><div class="bar"></div>
+  <div class="kicker">ERD walkthrough <span class="time">3 min</span></div>
+  <img src="img/erd.png" alt="Final ERD" style="height:575px;display:block;margin:0 auto;border:1px solid #d0d4da">
+  <div class="foot"><span>7 tables &middot; 3NF &middot; crow's-foot notation &middot; student M:N schedule through STUDENT_SCHEDULE</span><span>4</span></div>
+</section>
+
+<!-- 5. Changes -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">ERD walkthrough</div>
+  <h1>Changes from the CC105 design</h1>
+  <table>
+    <tr><th style="width:4%">#</th><th style="width:27%">CC105</th><th style="width:31%">IM101 (built)</th><th>Why</th></tr>
+    <tr><td>1</td><td>MySQL / Firebase</td><td>PostgreSQL on Supabase</td><td>Free managed database; allowed by the rules</td></tr>
+    <tr><td>2</td><td>Table USER</td><td>Table <code>app_user</code></td><td><code>user</code> is a reserved word in PostgreSQL</td></tr>
+    <tr><td>3</td><td>USER had two PKs (user_id, instructor_id)</td><td>Single PK <code>user_id</code></td><td>A table has one primary key; class_session.instructor_id now references user_id</td></tr>
+    <tr><td>4</td><td>Status, role, day as free text</td><td>CHECK constraints (status, role, day, times, RFID format)</td><td>Invalid values are blocked by the database</td></tr>
+    <tr><td>5</td><td>No session status</td><td><code>class_session.status</code> open / closed</td><td>Taps only while class is open; absences finalized on close</td></tr>
+    <tr><td>6</td><td>-</td><td>New table <code>audit_log</code></td><td>The "activity logs" promised in CC105 Security Risks</td></tr>
+    <tr><td>7</td><td>-</td><td>UNIQUE (student_id, session_id), UNIQUE (schedule_id, session_date)</td><td>One record per student per class; one class meeting per day</td></tr>
+    <tr><td>8</td><td>Index on User.instructor_id</td><td>Dropped</td><td>Column removed in change 3</td></tr>
+  </table>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>5</span></div>
+</section>
+
+<!-- 6. Constraints and indexes -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">ERD walkthrough</div>
+  <h1>Keys, integrity constraints and indexes</h1>
+  <div class="cols">
+    <div>
+      <h2>Referential integrity (CC105 2.5)</h2>
+      <table>
+        <tr><th>Parent &rarr; child</th><th>Rule</th></tr>
+        <tr><td>student &rarr; attendance</td><td>CASCADE</td></tr>
+        <tr><td>student &rarr; student_schedule</td><td>CASCADE</td></tr>
+        <tr><td>schedule &rarr; student_schedule</td><td>CASCADE</td></tr>
+        <tr><td>schedule &rarr; class_session</td><td>RESTRICT</td></tr>
+        <tr><td>app_user &rarr; class_session</td><td>RESTRICT</td></tr>
+        <tr><td>class_session &rarr; attendance</td><td>RESTRICT</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Other constraints</h2>
+      <ul style="font-size:18px">
+        <li>UNIQUE username, RFID UID</li>
+        <li>CHECK: role, day, status values; end time after start time; time-out not before time-in; Absent has no time-in; RFID UID is hex</li>
+        <li>DEFAULTs: role = instructor, status = Present / open, dates = today</li>
+      </ul>
+      <h2 style="margin-top:14px">Indexes</h2>
+      <ul style="font-size:18px">
+        <li>Unique B-tree index on every primary key</li>
+        <li>16 non-key indexes from CC105, e.g. student_name, attendance status / time_in, schedule day, session_date</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>6</span></div>
+</section>
+
+<!-- 7. Demo plan -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Live system demo <span class="time">6 min</span></div>
+  <h1>Demo flow</h1>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>#</th><th>Step</th></tr>
+        <tr><td>1</td><td>Log in as <b>admin</b>; wrong password first (validation)</td></tr>
+        <tr><td>2</td><td>Students: register a student with a new card, enroll in classes</td></tr>
+        <tr><td>3</td><td>Edit, search and delete records (CRUD)</td></tr>
+        <tr><td>4</td><td>Log in as instructor <b>mreyes</b>, start today's class</td></tr>
+        <tr><td>5</td><td>Kiosk: tap cards &rarr; Present / Late; tap again &rarr; time-out</td></tr>
+        <tr><td>6</td><td>Attendance screen updates live</td></tr>
+        <tr><td>7</td><td>Close session &rarr; non-tappers become Absent</td></tr>
+        <tr><td>8</td><td>Reports: rate per student, at-risk flag, CSV / print</td></tr>
+      </table>
+    </div>
+    <div>
+      <img class="shot" src="img/kiosk.png" alt="Kiosk screen">
+      <div class="cap">Kiosk: a card not enrolled in the selected class is rolled back; enrolled cards are timed in.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Logins: admin / admin123 &middot; mreyes / instructor123 &middot; demo cards A1B2C3D4, B2C3D4E5, C3D4E5F6, D4E5F6A7</span><span>7</span></div>
+</section>
+
+<!-- 8. 12 objects overview -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Database objects demo <span class="time">6 min</span></div>
+  <h1>The 12 database objects and where the app uses them</h1>
+  <table>
+    <tr><th>Transactions (txn_)</th><th>Stored procedures (sp_)</th><th>Triggers (trg_)</th><th>Functions (fn_)</th></tr>
+    <tr><td><b>txn_register_student</b><br>Students &gt; Add student</td><td><b>sp_start_session</b><br>Class Sessions &gt; Start</td><td><b>trg_attendance_before_insert</b><br>every kiosk tap</td><td><b>fn_minutes_late</b><br>Attendance "Minutes late"</td></tr>
+    <tr><td><b>txn_record_time_in</b><br>called by sp_process_rfid_tap</td><td><b>sp_process_rfid_tap</b><br>Kiosk tap</td><td><b>trg_attendance_before_update</b><br>time-out tap, status change</td><td><b>fn_is_late</b><br>used by both attendance triggers</td></tr>
+    <tr><td><b>txn_close_session</b><br>Class Sessions &gt; Close</td><td><b>sp_attendance_report</b><br>Reports &gt; Generate</td><td><b>trg_student_after_update</b><br>Students &gt; Edit</td><td><b>fn_attendance_rate</b><br>Report "Attendance rate"</td></tr>
+  </table>
+  <p style="font-size:18px;margin-top:20px">Every object is run from a button, form or screen of the system; none needs the SQL console. Triggers use two events: <b>BEFORE INSERT</b> and <b>BEFORE / AFTER UPDATE</b>.</p>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>8</span></div>
+</section>
+
+<!-- 9. Transactions -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Database objects &middot; Transactions</div>
+  <h1>3 transactions: all succeed or all roll back</h1>
+  <div class="cols3">
+    <div class="box"><h2>txn_register_student</h2>
+      <p>INSERT student &rarr; INSERT each enrollment &rarr; INSERT audit_log</p>
+      <p><span class="ok">COMMIT:</span> new card</p>
+      <p><span class="bad">ROLLBACK:</span> card already assigned &rarr; no half-registered student</p></div>
+    <div class="box"><h2>txn_record_time_in</h2>
+      <p>INSERT attendance (trigger sets Present/Late) &rarr; INSERT audit_log</p>
+      <p><span class="ok">COMMIT:</span> enrolled student taps</p>
+      <p><span class="bad">ROLLBACK:</span> student not enrolled in the kiosk's class (anti-proxy)</p></div>
+    <div class="box"><h2>txn_close_session</h2>
+      <p>lock session &rarr; INSERT Absent rows &rarr; auto time-out &rarr; set closed &rarr; audit_log</p>
+      <p><span class="ok">COMMIT:</span> close an open session</p>
+      <p><span class="bad">ROLLBACK:</span> close it again (already closed)</p></div>
+  </div>
+  <div class="cols" style="margin-top:16px;gap:24px">
+    <div><img class="shot" src="img/commit.png" alt="Commit" style="height:150px;object-fit:cover;object-position:top"><div class="cap">Students screen after COMMIT</div></div>
+    <div><img class="shot" src="img/rollback.png" alt="Rollback" style="height:150px;object-fit:cover;object-position:top"><div class="cap">Class Sessions after ROLLBACK</div></div>
+  </div>
+  <div class="foot"><span>Each is a PROCEDURE with explicit COMMIT / ROLLBACK, returning the result text shown on screen</span><span>9</span></div>
+</section>
+
+<!-- 10. Procedures -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Database objects &middot; Stored procedures</div>
+  <h1>3 stored procedures</h1>
+  <div class="cols3">
+    <div class="box"><h2>sp_start_session(schedule_id, instructor_id)</h2>
+      <ul><li>User must be an instructor or admin</li><li>Schedule must exist and have enrolled students</li><li>Only one session per class per day; a closed one cannot reopen</li><li>Returns session id + message</li></ul></div>
+    <div class="box"><h2>sp_process_rfid_tap(rfid_uid, session_id)</h2>
+      <ul><li>Unknown card &rarr; logged and rejected</li><li>First tap &rarr; <b>CALL txn_record_time_in</b></li><li>Tap within 1 minute &rarr; ignored</li><li>Later tap &rarr; time-out</li></ul></div>
+    <div class="box"><h2>sp_attendance_report(schedule_id, from, to)</h2>
+      <ul><li>Validates schedule and date range</li><li>Opens a cursor: present, late, absent, minutes late per student</li><li>Rate from fn_attendance_rate; below 80% flagged</li></ul></div>
+  </div>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>10</span></div>
+</section>
+
+<!-- 11. Triggers -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Database objects &middot; Triggers</div>
+  <h1>3 triggers: rules enforced automatically</h1>
+  <div class="cols3">
+    <div class="box"><h2>trg_attendance_before_insert</h2><p><b>BEFORE INSERT</b> on attendance</p>
+      <ul><li>Session must exist and be open</li><li>Student must be enrolled in that class</li><li>Date copied from the session</li><li>Status: no time-in = Absent, else fn_is_late decides Present / Late</li></ul></div>
+    <div class="box"><h2>trg_attendance_before_update</h2><p><b>BEFORE UPDATE</b> on attendance</p>
+      <ul><li>Date and session cannot change</li><li>Recorded time-out cannot be overwritten</li><li>Time-out not before time-in</li><li>Absent clears times; new time-in recomputes status</li></ul></div>
+    <div class="box"><h2>trg_student_after_update</h2><p><b>AFTER UPDATE</b> on student</p>
+      <ul><li>RFID card or name changed &rarr; row written to audit_log</li><li>Traces lost or replaced cards (CC105 security risk: card misuse)</li><li>Shown on the Activity Log screen</li></ul></div>
+  </div>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>11</span></div>
+</section>
+
+<!-- 12. Functions -->
+<section class="slide"><div class="bar"></div>
+  <div class="kicker">Database objects &middot; Functions</div>
+  <h1>3 functions that return a value</h1>
+  <div class="cols">
+    <div>
+      <div class="box" style="margin-bottom:14px"><h2>fn_minutes_late(start_time, time_in) &rarr; INTEGER</h2>
+        <p>Minutes after class start; 0 if on time or absent. Attendance screen "Minutes late" column and kiosk result.</p></div>
+      <div class="box" style="margin-bottom:14px"><h2>fn_is_late(session_id, time_in, grace = 15) &rarr; BOOLEAN</h2>
+        <p>Late when the tap is more than 15 minutes after the start time. Used by both attendance triggers.</p></div>
+      <div class="box"><h2>fn_attendance_rate(student, schedule, from, to) &rarr; NUMERIC</h2>
+        <p>(Present + Late) / closed sessions &times; 100. Report "Attendance rate" and at-risk flag.</p></div>
+    </div>
+    <div><img class="shot" src="img/report.png" alt="Attendance report"><div class="cap">Reports screen: sp_attendance_report with fn_attendance_rate</div></div>
+  </div>
+  <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>12</span></div>
+</section>
+
+<!-- 13. Q&A -->
+<section class="slide title">
+  <div class="kicker">Q&amp;A <span class="time" style="color:#1d2430">3 min</span></div>
+  <h1>Thank you</h1>
+  <div class="sub">Questions are welcome. Every member can explain any of the 12 objects.</div>
+  <table>
+    <tr><td>Stack</td><td>PHP 8 &middot; JavaScript &middot; PostgreSQL on Supabase &middot; USB / ESP32 RC522 reader</td></tr>
+    <tr><td>Objects</td><td>3 transactions &middot; 3 procedures &middot; 3 triggers &middot; 3 functions</td></tr>
+    <tr><td>Group</td><td>PRX Solid &middot; BSIT 2A &middot; Holy Cross of Davao College</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

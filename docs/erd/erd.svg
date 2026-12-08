@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="790" viewBox="0 0 1060 790" font-family="Arial, Helvetica, sans-serif"><rect width="100%" height="100%" fill="#fff"/><text x="40" y="38" font-size="20" font-weight="bold" fill="#1d2430">RFID Attendance Monitoring System - Final ERD</text><text x="40" y="60" font-size="12.5" fill="#5a6472">PostgreSQL (Supabase) | Holy Cross of Davao College | PRX Solid, BSIT 2A | Crow's-foot notation, 3NF</text><g class="entity">
+<rect x="40" y="90" width="260" height="124" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="40" y="90" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="170.0" y="110" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">STUDENT</text>
+<text x="48" y="136" font-size="10.5" fill="#5a6472">PK</text>
+<text x="98" y="136" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">student_id</text>
+<text x="292" y="136" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="48" y="158" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="158" font-size="12.5" fill="#1d2430">student_name</text>
+<text x="292" y="158" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(100)</text>
+<text x="48" y="180" font-size="10.5" fill="#5a6472">UQ</text>
+<text x="98" y="180" font-size="12.5" fill="#1d2430">rfid_uid</text>
+<text x="292" y="180" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(50)</text>
+<text x="48" y="202" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="202" font-size="12.5" fill="#1d2430">created_at</text>
+<text x="292" y="202" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIMESTAMPTZ</text>
+<line x1="92" y1="120" x2="92" y2="214" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="400" y="90" width="260" height="80" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="400" y="90" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="530.0" y="110" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">STUDENT_SCHEDULE</text>
+<text x="408" y="136" font-size="10.5" fill="#5a6472">PK, FK</text>
+<text x="458" y="136" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">student_id</text>
+<text x="652" y="136" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="408" y="158" font-size="10.5" fill="#5a6472">PK, FK</text>
+<text x="458" y="158" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">schedule_id</text>
+<text x="652" y="158" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<line x1="452" y1="120" x2="452" y2="170" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="760" y="90" width="260" height="168" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="760" y="90" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="890.0" y="110" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">SCHEDULE</text>
+<text x="768" y="136" font-size="10.5" fill="#5a6472">PK</text>
+<text x="818" y="136" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">schedule_id</text>
+<text x="1012" y="136" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">SERIAL</text>
+<text x="768" y="158" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="158" font-size="12.5" fill="#1d2430">subject_name</text>
+<text x="1012" y="158" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(100)</text>
+<text x="768" y="180" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="180" font-size="12.5" fill="#1d2430">day</text>
+<text x="1012" y="180" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(20)</text>
+<text x="768" y="202" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="202" font-size="12.5" fill="#1d2430">start_time</text>
+<text x="1012" y="202" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIME</text>
+<text x="768" y="224" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="224" font-size="12.5" fill="#1d2430">end_time</text>
+<text x="1012" y="224" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIME</text>
+<text x="768" y="246" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="246" font-size="12.5" fill="#1d2430">room</text>
+<text x="1012" y="246" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(50)</text>
+<line x1="812" y1="120" x2="812" y2="258" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="40" y="350" width="260" height="190" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="40" y="350" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="170.0" y="370" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">ATTENDANCE</text>
+<text x="48" y="396" font-size="10.5" fill="#5a6472">PK</text>
+<text x="98" y="396" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">attendance_id</text>
+<text x="292" y="396" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">SERIAL</text>
+<text x="48" y="418" font-size="10.5" fill="#5a6472">FK</text>
+<text x="98" y="418" font-size="12.5" fill="#1d2430">student_id</text>
+<text x="292" y="418" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="48" y="440" font-size="10.5" fill="#5a6472">FK</text>
+<text x="98" y="440" font-size="12.5" fill="#1d2430">session_id</text>
+<text x="292" y="440" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="48" y="462" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="462" font-size="12.5" fill="#1d2430">date</text>
+<text x="292" y="462" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">DATE</text>
+<text x="48" y="484" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="484" font-size="12.5" fill="#1d2430">time_in</text>
+<text x="292" y="484" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIME</text>
+<text x="48" y="506" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="506" font-size="12.5" fill="#1d2430">time_out</text>
+<text x="292" y="506" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIME</text>
+<text x="48" y="528" font-size="10.5" fill="#5a6472"></text>
+<text x="98" y="528" font-size="12.5" fill="#1d2430">status</text>
+<text x="292" y="528" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(20)</text>
+<line x1="92" y1="380" x2="92" y2="540" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="400" y="350" width="260" height="146" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="400" y="350" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="530.0" y="370" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">CLASS_SESSION</text>
+<text x="408" y="396" font-size="10.5" fill="#5a6472">PK</text>
+<text x="458" y="396" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">session_id</text>
+<text x="652" y="396" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">SERIAL</text>
+<text x="408" y="418" font-size="10.5" fill="#5a6472">FK</text>
+<text x="458" y="418" font-size="12.5" fill="#1d2430">schedule_id</text>
+<text x="652" y="418" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="408" y="440" font-size="10.5" fill="#5a6472"></text>
+<text x="458" y="440" font-size="12.5" fill="#1d2430">session_date</text>
+<text x="652" y="440" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">DATE</text>
+<text x="408" y="462" font-size="10.5" fill="#5a6472">FK</text>
+<text x="458" y="462" font-size="12.5" fill="#1d2430">instructor_id</text>
+<text x="652" y="462" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">INTEGER</text>
+<text x="408" y="484" font-size="10.5" fill="#5a6472"></text>
+<text x="458" y="484" font-size="12.5" fill="#1d2430">status</text>
+<text x="652" y="484" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(10)</text>
+<line x1="452" y1="380" x2="452" y2="496" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="760" y="350" width="260" height="168" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="760" y="350" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="890.0" y="370" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">APP_USER</text>
+<text x="768" y="396" font-size="10.5" fill="#5a6472">PK</text>
+<text x="818" y="396" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">user_id</text>
+<text x="1012" y="396" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">SERIAL</text>
+<text x="768" y="418" font-size="10.5" fill="#5a6472">UQ</text>
+<text x="818" y="418" font-size="12.5" fill="#1d2430">username</text>
+<text x="1012" y="418" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(50)</text>
+<text x="768" y="440" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="440" font-size="12.5" fill="#1d2430">password</text>
+<text x="1012" y="440" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(255)</text>
+<text x="768" y="462" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="462" font-size="12.5" fill="#1d2430">role</text>
+<text x="1012" y="462" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(20)</text>
+<text x="768" y="484" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="484" font-size="12.5" fill="#1d2430">instructor_name</text>
+<text x="1012" y="484" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(100)</text>
+<text x="768" y="506" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="506" font-size="12.5" fill="#1d2430">created_at</text>
+<text x="1012" y="506" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIMESTAMPTZ</text>
+<line x1="812" y1="380" x2="812" y2="518" stroke="#d0d4da"/>
+</g>
+<g class="entity">
+<rect x="760" y="600" width="260" height="146" fill="#fff" stroke="#1d2430" stroke-width="1.4"/>
+<rect x="760" y="600" width="260" height="30" fill="#1f3a5f" stroke="#1d2430" stroke-width="1.4"/>
+<text x="890.0" y="620" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">AUDIT_LOG</text>
+<text x="768" y="646" font-size="10.5" fill="#5a6472">PK</text>
+<text x="818" y="646" font-size="12.5" fill="#1d2430" font-weight="bold" text-decoration="underline">log_id</text>
+<text x="1012" y="646" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">SERIAL</text>
+<text x="768" y="668" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="668" font-size="12.5" fill="#1d2430">table_name</text>
+<text x="1012" y="668" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(30)</text>
+<text x="768" y="690" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="690" font-size="12.5" fill="#1d2430">action</text>
+<text x="1012" y="690" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(30)</text>
+<text x="768" y="712" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="712" font-size="12.5" fill="#1d2430">details</text>
+<text x="1012" y="712" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">VARCHAR(255)</text>
+<text x="768" y="734" font-size="10.5" fill="#5a6472"></text>
+<text x="818" y="734" font-size="12.5" fill="#1d2430">logged_at</text>
+<text x="1012" y="734" font-size="11.5" fill="#5a6472" text-anchor="end" font-family="Consolas, Courier New, monospace">TIMESTAMPTZ</text>
+<line x1="812" y1="630" x2="812" y2="746" stroke="#d0d4da"/>
+</g>
+<polyline points="300,150 400,150" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="309" y1="158" x2="309" y2="142" stroke="#3d4a5c" stroke-width="1.6"/><line x1="315" y1="158" x2="315" y2="142" stroke="#3d4a5c" stroke-width="1.6"/><line x1="384" y1="150" x2="400" y2="141" stroke="#3d4a5c" stroke-width="1.6"/><line x1="384" y1="150" x2="400" y2="150" stroke="#3d4a5c" stroke-width="1.6"/><line x1="384" y1="150" x2="400" y2="159" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="377" cy="150" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="350.0" y="140" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="middle">enrolls in</text>
+<polyline points="760,150 660,150" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="751" y1="142" x2="751" y2="158" stroke="#3d4a5c" stroke-width="1.6"/><line x1="745" y1="142" x2="745" y2="158" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="150" x2="660" y2="159" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="150" x2="660" y2="150" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="150" x2="660" y2="141" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="683" cy="150" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="710.0" y="140" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="middle">has</text>
+<polyline points="170,214 170,350" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="162" y1="223" x2="178" y2="223" stroke="#3d4a5c" stroke-width="1.6"/><line x1="162" y1="229" x2="178" y2="229" stroke="#3d4a5c" stroke-width="1.6"/><line x1="170" y1="334" x2="179" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><line x1="170" y1="334" x2="170" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><line x1="170" y1="334" x2="161" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="170" cy="327" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="180" y="286.0" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="start">records</text>
+<polyline points="400,410 300,410" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="391" y1="402" x2="391" y2="418" stroke="#3d4a5c" stroke-width="1.6"/><line x1="385" y1="402" x2="385" y2="418" stroke="#3d4a5c" stroke-width="1.6"/><line x1="316" y1="410" x2="300" y2="419" stroke="#3d4a5c" stroke-width="1.6"/><line x1="316" y1="410" x2="300" y2="410" stroke="#3d4a5c" stroke-width="1.6"/><line x1="316" y1="410" x2="300" y2="401" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="323" cy="410" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="350.0" y="400" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="middle">contains</text>
+<polyline points="760,410 660,410" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="751" y1="402" x2="751" y2="418" stroke="#3d4a5c" stroke-width="1.6"/><line x1="745" y1="402" x2="745" y2="418" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="410" x2="660" y2="419" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="410" x2="660" y2="410" stroke="#3d4a5c" stroke-width="1.6"/><line x1="676" y1="410" x2="660" y2="401" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="683" cy="410" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="710.0" y="400" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="middle">conducts</text>
+<polyline points="890,258 890,310 530,310 530,350" fill="none" stroke="#3d4a5c" stroke-width="1.6"/><line x1="882" y1="267" x2="898" y2="267" stroke="#3d4a5c" stroke-width="1.6"/><line x1="882" y1="273" x2="898" y2="273" stroke="#3d4a5c" stroke-width="1.6"/><line x1="530" y1="334" x2="539" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><line x1="530" y1="334" x2="530" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><line x1="530" y1="334" x2="521" y2="350" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="530" cy="327" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/><text x="710.0" y="302" font-size="11.5" font-style="italic" fill="#3d4a5c" text-anchor="middle">is held as</text>
+<rect x="40" y="600" width="660" height="150" fill="#f7f8fa" stroke="#c5c9cf"/>
+<text x="54" y="624" font-size="13" font-weight="bold" fill="#1d2430">Legend</text>
+<line x1="60" y1="650" x2="130" y2="650" stroke="#3d4a5c" stroke-width="1.6"/><line x1="69" y1="658" x2="69" y2="642" stroke="#3d4a5c" stroke-width="1.6"/><line x1="75" y1="658" x2="75" y2="642" stroke="#3d4a5c" stroke-width="1.6"/>
+<text x="144" y="654" font-size="12" fill="#1d2430">exactly one (mandatory)</text>
+<line x1="60" y1="680" x2="130" y2="680" stroke="#3d4a5c" stroke-width="1.6"/><line x1="114" y1="680" x2="130" y2="671" stroke="#3d4a5c" stroke-width="1.6"/><line x1="114" y1="680" x2="130" y2="680" stroke="#3d4a5c" stroke-width="1.6"/><line x1="114" y1="680" x2="130" y2="689" stroke="#3d4a5c" stroke-width="1.6"/><circle cx="107" cy="680" r="5.5" fill="#fff" stroke="#3d4a5c" stroke-width="1.6"/>
+<text x="144" y="684" font-size="12" fill="#1d2430">zero or many</text>
+<text x="340" y="630" font-size="11.5" fill="#1d2430">PK primary key   FK foreign key   UQ unique</text>
+<text x="340" y="649" font-size="11.5" fill="#1d2430">ON DELETE CASCADE: student -&gt; attendance, student_schedule;</text>
+<text x="340" y="668" font-size="11.5" fill="#1d2430">   schedule -&gt; student_schedule</text>
+<text x="340" y="687" font-size="11.5" fill="#1d2430">ON DELETE RESTRICT: schedule / app_user -&gt; class_session;</text>
+<text x="340" y="706" font-size="11.5" fill="#1d2430">   class_session -&gt; attendance</text>
+<text x="340" y="725" font-size="11.5" fill="#1d2430">audit_log has no foreign keys: log rows survive deletes.</text>
+<text x="60" y="718" font-size="11.5" fill="#1d2430">A student enrolls in many schedules; a schedule has many</text>
+<text x="60" y="736" font-size="11.5" fill="#1d2430">students (M:N resolved by STUDENT_SCHEDULE).</text></svg>

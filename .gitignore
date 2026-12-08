@@ -1,0 +1,7 @@
+includes/config.php
+submission/*.zip
+.DS_Store
+.claude-flow/
+.claude/
+__pycache__/
+docs/cv.txt
