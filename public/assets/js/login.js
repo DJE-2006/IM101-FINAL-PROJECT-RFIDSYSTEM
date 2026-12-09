@@ -25,4 +25,13 @@
       go(res.data && res.data.role);
     });
   });
+
+  // Demo accounts (only on the page when DEMO_LOGIN is on): fill in and log in.
+  Array.prototype.forEach.call(document.querySelectorAll('.demo-btn'), function (b) {
+    b.addEventListener('click', function () {
+      form.username.value = b.getAttribute('data-user');
+      form.password.value = b.getAttribute('data-pass');
+      form.requestSubmit();
+    });
+  });
 })();
