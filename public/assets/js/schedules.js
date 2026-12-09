@@ -1,11 +1,13 @@
-/* Schedules: list, add/edit, delete, and manage enrolled students. */
+/* Schedules (admin) / My Subjects (instructor): list, add/edit, delete, and the class list.
+   Instructors add subjects they handle and change only those (can_edit from the API). */
 (function () {
   'use strict';
-  var rows = [], students = [], editing = null, enrollFor = null;
+  var me = null, rows = [], students = [], instructors = [], editing = null, enrollFor = null;
   var dlg = document.getElementById('dlg'), form = document.getElementById('form');
   var eDlg = document.getElementById('enrollDlg'), eForm = document.getElementById('enrollForm');
 
   function hhmm(t) { return String(t || '').slice(0, 5); }
+  function isAdmin() { return me && me.role === 'admin'; }
 
   function load() {
     return App.api('schedules/list.php').then(function (r) {
@@ -15,22 +17,51 @@
     });
   }
 
+  function setupRole() {
+    var who = document.getElementById('fWho');
+    if (isAdmin()) {
+      who.innerHTML = '<option value="">All instructors</option>';
+      return App.api('users/list.php').then(function (r) {
+        instructors = (r.ok ? r.data : []).filter(function (u) { return u.role === 'instructor'; });
+        var name = function (u) { return u.instructor_name || u.username; };
+        App.fillSelect(who, instructors, 'user_id', name, 'All instructors');
+        who.insertAdjacentHTML('beforeend', '<option value="none">Not assigned</option>');
+        App.fillSelect('instructor_id', instructors, 'user_id', name, 'Not assigned');
+      });
+    }
+    document.getElementById('pageTitle').textContent = 'My Subjects';
+    document.getElementById('pageSub').textContent = 'Add the subjects you handle, then enroll your students. You can change only your own subjects.';
+    document.getElementById('addBtn').textContent = 'Add subject';
+    document.getElementById('instrField').style.display = 'none';
+    who.innerHTML = '<option value="mine">My subjects</option><option value="">All subjects</option>';
+    return Promise.resolve();
+  }
+
   function render() {
-    var day = document.getElementById('fDay').value;
-    App.fillTable('body', rows.filter(function (s) { return !day || s.day === day; }), [
+    var day = document.getElementById('fDay').value, who = document.getElementById('fWho').value;
+    var list = rows.filter(function (s) {
+      var byWho = !who || (who === 'mine' ? s.instructor_id === me.user_id
+        : who === 'none' ? s.instructor_id === null : String(s.instructor_id) === who);
+      return (!day || s.day === day) && byWho;
+    });
+    App.fillTable('body', list, [
       function (s) { return '<td>' + App.esc(s.schedule_id) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.subject_name) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.day) + '</td>'; },
       function (s) { return '<td>' + App.esc(App.fmtTime(s.start_time) + ' - ' + App.fmtTime(s.end_time)) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.room) + '</td>'; },
+      function (s) {
+        return '<td>' + (s.instructor_name ? App.esc(s.instructor_name) : '<span style="color:#888">Not assigned</span>') + '</td>';
+      },
       function (s) { return '<td class="num">' + App.esc(s.enrolled_count || 0) + '</td>'; },
       function (s) {
+        if (!s.can_edit) return '<td class="actions"><span style="color:#888;font-size:12px">View only</span></td>';
         var id = App.esc(s.schedule_id);
         return '<td class="actions"><button type="button" class="small" data-enroll="' + id + '">Students</button> ' +
           '<button type="button" class="small" data-edit="' + id + '">Edit</button> ' +
           '<button type="button" class="small danger" data-del="' + id + '">Delete</button></td>';
       }
-    ], 'No schedules found.');
+    ], who === 'mine' ? 'You have no subjects yet. Use "Add subject" to add the ones you handle.' : 'No schedules found.');
   }
 
   function find(id) { return rows.filter(function (s) { return String(s.schedule_id) === String(id); })[0]; }
@@ -39,13 +70,15 @@
     editing = s || null;
     form.reset();
     App.showMsg('formMsg', '');
-    document.getElementById('dlgTitle').textContent = editing ? 'Edit schedule' : 'Add schedule';
+    var noun = isAdmin() ? 'schedule' : 'subject';
+    document.getElementById('dlgTitle').textContent = (editing ? 'Edit ' : 'Add ') + noun;
     if (editing) {
       form.subject_name.value = editing.subject_name;
       form.day.value = editing.day;
       form.room.value = editing.room || '';
       form.start_time.value = hhmm(editing.start_time);
       form.end_time.value = hhmm(editing.end_time);
+      form.instructor_id.value = editing.instructor_id || '';
     }
     dlg.showModal();
     form.subject_name.focus();
@@ -60,14 +93,22 @@
     if (b.subject_name.length < 2) { App.showMsg('formMsg', 'Enter the subject name.'); return; }
     if (!b.start_time || !b.end_time) { App.showMsg('formMsg', 'Enter the start and end time.'); return; }
     if (b.end_time <= b.start_time) { App.showMsg('formMsg', 'End time must be later than the start time.'); return; }
+    if (isAdmin() && form.instructor_id.value) b.instructor_id = parseInt(form.instructor_id.value, 10);
     if (editing) b.schedule_id = editing.schedule_id;
     App.api('schedules/save.php', { body: b }).then(function (res) {
       if (!res.ok) { App.showMsg('formMsg', res.message || 'Save failed.'); return; }
       dlg.close();
-      App.showMsg('pageMsg', editing ? 'Schedule updated.' : 'Schedule added.', 'ok');
+      App.showMsg('pageMsg', res.message || 'Saved.', 'ok');
       load();
     });
   });
+
+  // ---- class list: tick many students at once; "Select all shown" works with the filter
+  function shownBoxes() {
+    return Array.prototype.filter.call(eForm.querySelectorAll('input[name=st]'), function (c) {
+      return c.closest('label').style.display !== 'none';
+    });
+  }
 
   function renderEnroll() {
     var q = document.getElementById('enrollQ').value.trim().toLowerCase();
@@ -111,29 +152,43 @@
     });
   });
   document.getElementById('enrollQ').addEventListener('input', renderEnroll);
+  document.getElementById('enrollQ').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') e.preventDefault();   // a barcode scan ends with Enter: filter, do not save
+  });
   document.getElementById('enrollList').addEventListener('change', countEnroll);
+  document.getElementById('enrollAll').addEventListener('click', function () {
+    shownBoxes().forEach(function (c) { c.checked = true; }); countEnroll();
+  });
+  document.getElementById('enrollNone').addEventListener('click', function () {
+    shownBoxes().forEach(function (c) { c.checked = false; }); countEnroll();
+  });
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
     b.addEventListener('click', function () { b.closest('dialog').close(); });
   });
   document.getElementById('addBtn').addEventListener('click', function () { open(null); });
   document.getElementById('fDay').addEventListener('change', render);
+  document.getElementById('fWho').addEventListener('change', render);
   document.getElementById('body').addEventListener('click', function (e) {
     var t = e.target, id;
     if ((id = t.getAttribute('data-edit'))) open(find(id));
     else if ((id = t.getAttribute('data-enroll'))) openEnroll(find(id));
     else if ((id = t.getAttribute('data-del'))) {
       var s = find(id);
-      App.confirm('Delete schedule "' + s.subject_name + '" (' + s.day + ')? Enrollments are removed too. A schedule that already has class sessions cannot be deleted (ON DELETE RESTRICT).').then(function (yes) {
+      App.confirm('Delete "' + s.subject_name + '" (' + s.day + ')? Enrollments are removed too. A subject that already has class sessions cannot be deleted (ON DELETE RESTRICT).').then(function (yes) {
         if (!yes) return;
         App.api('schedules/delete.php', { body: { schedule_id: s.schedule_id } }).then(function (res) {
           if (!res.ok) { App.showMsg('pageMsg', res.message || 'Delete failed.'); return; }
-          App.showMsg('pageMsg', 'Schedule deleted.', 'ok');
+          App.showMsg('pageMsg', 'Deleted.', 'ok');
           load();
         });
       });
     }
   });
 
-  App.requireUser().then(load);
+  App.requireUser().then(function (u) {
+    me = u;
+    me.user_id = parseInt(u.user_id, 10);
+    return setupRole();
+  }).then(load);
 })();

@@ -134,6 +134,7 @@
     ],
     instructor: [
       ['dashboard', 'Dashboard', 'public/instructor/dashboard.php'],
+      ['schedules', 'My Subjects', 'public/admin/schedules.php'],
       ['sessions', 'Class Sessions', 'public/instructor/sessions.php'],
       ['attendance', 'Attendance', 'public/instructor/attendance.php'],
       ['reports', 'Reports', 'public/instructor/reports.php'],
@@ -188,9 +189,16 @@
     return s.subject_name + ' - ' + s.day + ' ' + fmtTime(s.start_time) + '-' + fmtTime(s.end_time) + (s.room ? ' (' + s.room + ')' : '');
   }
 
+  // "Exam" tag (with the exam name) for an exam-day class session, '' for a regular class.
+  function examTag(s) {
+    return s && s.session_type === 'exam'
+      ? ' <span class="tag Exam" title="Exam day">' + esc(s.exam_label || 'Exam') + '</span>' : '';
+  }
+
   window.App = {
     ROOT: ROOT, api: apiCall, esc: esc, fmtTime: fmtTime, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
     cap: cap, tag: tag, today: today, toast: toast, showMsg: showMsg, fillTable: fillTable,
-    confirm: confirmBox, requireUser: requireUser, fillSelect: fillSelect, scheduleLabel: scheduleLabel
+    confirm: confirmBox, requireUser: requireUser, fillSelect: fillSelect, scheduleLabel: scheduleLabel,
+    examTag: examTag
   };
 })();

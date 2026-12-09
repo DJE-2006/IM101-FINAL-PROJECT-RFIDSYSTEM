@@ -31,7 +31,7 @@ BEGIN
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Present') AS present,
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Late')    AS late,
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Absent')  AS absent,
-               COALESCE(SUM(fn_minutes_late(sch.start_time, a.time_in))
+               COALESCE(SUM(fn_minutes_late(coalesce(cs.exam_start, sch.start_time), a.time_in))
                         FILTER (WHERE a.status = 'Late'), 0)              AS minutes_late,
                fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) AS rate,
                fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) < 80 AS at_risk

@@ -12,9 +12,21 @@ require __DIR__ . '/../partials/header.php';
     <div class="field"><label for="schedule_id">Schedule</label><select id="schedule_id" required style="min-width:340px"></select></div>
     <div class="field"><label style="font-weight:normal;display:flex;gap:6px;align-items:center;padding-bottom:6px">
       <input type="checkbox" id="showAll" style="width:auto"> Show all days</label></div>
+    <div class="field"><label style="font-weight:normal;display:flex;gap:6px;align-items:center;padding-bottom:6px">
+      <input type="checkbox" id="isExam" style="width:auto"> Exam day</label></div>
     <button type="submit" class="primary" id="startBtn">Start session</button>
+    <div class="exam-fields" id="examFields" style="flex-basis:100%" hidden>
+      <div class="field"><label for="exam_label">Exam</label>
+        <input id="exam_label" list="examNames" maxlength="50" placeholder="e.g. Midterm exam" style="min-width:200px">
+        <datalist id="examNames"><option>Prelim exam</option><option>Midterm exam</option><option>Semi-final exam</option><option>Final exam</option><option>Long test</option></datalist></div>
+      <div class="field"><label for="exam_start">Exam start</label><input id="exam_start" type="time" style="min-width:0"></div>
+      <div class="field"><label for="exam_end">Exam end</label><input id="exam_end" type="time" style="min-width:0"></div>
+      <div class="field"><label for="exam_room">Exam room</label><input id="exam_room" maxlength="50" placeholder="Same as class"></div>
+      <div class="hint" style="flex-basis:100%;color:#666;font-size:12px">Leave the time and room empty to use the class schedule.
+        Late (more than 15 minutes) is counted from the exam start, and students who forget to tap out get the exam end time.</div>
+    </div>
   </form>
-  <div class="hint" style="color:#666;font-size:12px">Calls sp_start_session. Only one session per schedule per day.</div>
+  <div class="hint" style="color:#666;font-size:12px">Calls sp_start_session. Only one session per schedule per day. Tick "Exam day" for a prelim, midterm or final exam.</div>
 </div>
 <div class="panel">
   <div class="toolbar">

@@ -13,11 +13,29 @@ require __DIR__ . '/../partials/header.php';
     <div class="field"><label for="fSched">Schedule</label><select id="fSched"></select></div>
     <span id="count" class="sub" style="color:#666;padding-bottom:6px"></span>
   </div>
+  <div class="bulkbar" id="bulkBar" hidden>
+    <span id="pickCount"></span>
+    <button type="button" class="primary small" id="bulkAdd">Add to class...</button>
+    <button type="button" class="small" id="bulkClear">Clear selection</button>
+  </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Student ID</th><th>Name</th><th>RFID UID</th><th>Enrolled schedules</th><th></th></tr></thead>
-    <tbody id="body"><tr><td class="empty" colspan="5">Loading...</td></tr></tbody>
+    <thead><tr><th class="pick"><input type="checkbox" id="pickAll" aria-label="Select all students shown"></th><th>Student ID</th><th>Name</th><th>RFID UID</th><th>Enrolled schedules</th><th></th></tr></thead>
+    <tbody id="body"><tr><td class="empty" colspan="6">Loading...</td></tr></tbody>
   </table></div>
 </div>
+
+<dialog id="bulkDlg" aria-labelledby="bulkTitle">
+  <form id="bulkForm" novalidate>
+    <div class="dlg-head" id="bulkTitle">Add students to a class</div>
+    <div class="dlg-body">
+      <div id="bulkMsg" class="msg" role="alert"></div>
+      <div class="field"><label for="bulkSched">Class</label><select id="bulkSched" required></select></div>
+      <div class="field"><label>Selected students</label><div class="checklist" id="bulkList" style="max-height:200px"></div>
+        <div class="hint">Students already in the class stay enrolled; nobody is removed.</div></div>
+    </div>
+    <div class="dlg-foot"><button type="button" id="bulkCancel">Cancel</button><button type="submit" class="primary" id="bulkSave">Add to class</button></div>
+  </form>
+</dialog>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form id="form" novalidate>

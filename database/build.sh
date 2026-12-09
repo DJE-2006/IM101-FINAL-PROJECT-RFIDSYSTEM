@@ -11,6 +11,7 @@ objects() {
   for f in objects/functions/fn_minutes_late.sql objects/functions/fn_is_late.sql \
            objects/functions/fn_attendance_rate.sql \
            objects/functions/fn_can_manage_session.sql \
+           objects/functions/fn_can_manage_schedule.sql \
            objects/triggers/*.sql objects/transactions/*.sql objects/procedures/*.sql; do
     echo; echo "-- ---- $f"; cat "$f"
   done

@@ -29,7 +29,8 @@ DECLARE
     v_auto_out    INTEGER := 0;
 BEGIN
     BEGIN
-        SELECT cs.status, sch.end_time
+        -- class end time, or the exam's own end time on an exam day
+        SELECT cs.status, coalesce(cs.exam_end, sch.end_time)
           INTO v_status, v_end_time
           FROM class_session cs
           JOIN schedule sch ON sch.schedule_id = cs.schedule_id

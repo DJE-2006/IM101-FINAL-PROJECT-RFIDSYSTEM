@@ -56,8 +56,11 @@ CREATE TABLE schedule (
     start_time    TIME          NOT NULL,
     end_time      TIME          NOT NULL,
     room          VARCHAR(50)   NOT NULL DEFAULT 'TBA',
+    instructor_id INTEGER,      -- who handles the subject (NULL = not assigned)
     CONSTRAINT ck_schedule_day  CHECK (day IN ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday')),
-    CONSTRAINT ck_schedule_time CHECK (end_time > start_time)
+    CONSTRAINT ck_schedule_time CHECK (end_time > start_time),
+    CONSTRAINT fk_schedule_instructor FOREIGN KEY (instructor_id) REFERENCES app_user(user_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- ---------------------------------------------------------------------
@@ -82,7 +85,17 @@ CREATE TABLE class_session (
     session_date   DATE         NOT NULL DEFAULT CURRENT_DATE,
     instructor_id  INTEGER      NOT NULL,
     status         VARCHAR(10)  NOT NULL DEFAULT 'open',
+    session_type   VARCHAR(10)  NOT NULL DEFAULT 'class',   -- 'class' or 'exam'
+    exam_label     VARCHAR(50),                             -- e.g. Midterm exam
+    exam_start     TIME,        -- exam's own time and room; NULL = as scheduled
+    exam_end       TIME,
+    exam_room      VARCHAR(50),
     CONSTRAINT ck_session_status CHECK (status IN ('open', 'closed')),
+    CONSTRAINT ck_session_type   CHECK (session_type IN ('class', 'exam')),
+    CONSTRAINT ck_session_exam_label CHECK (session_type <> 'exam' OR coalesce(length(trim(exam_label)), 0) > 0),
+    CONSTRAINT ck_session_exam_only  CHECK (session_type = 'exam'
+        OR (exam_label IS NULL AND exam_start IS NULL AND exam_end IS NULL AND exam_room IS NULL)),
+    CONSTRAINT ck_session_exam_time  CHECK (exam_start IS NULL OR exam_end IS NULL OR exam_end > exam_start),
     CONSTRAINT uq_session_schedule_date UNIQUE (schedule_id, session_date),
     CONSTRAINT fk_session_schedule   FOREIGN KEY (schedule_id)   REFERENCES schedule(schedule_id)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -143,6 +156,8 @@ CREATE INDEX schedule_endtime_index       ON schedule (end_time);
 CREATE INDEX session_date_index           ON class_session (session_date);
 CREATE INDEX session_instructor_index     ON class_session (instructor_id);
 CREATE INDEX session_schedule_index       ON class_session (schedule_id);
+CREATE INDEX session_type_index           ON class_session (session_type);
+CREATE INDEX schedule_instructor_index    ON schedule (instructor_id);
 CREATE INDEX user_role_index              ON app_user (role);
 CREATE INDEX student_schedule_sched_index ON student_schedule (schedule_id);
 CREATE INDEX audit_log_time_index         ON audit_log (logged_at);

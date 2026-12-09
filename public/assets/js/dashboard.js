@@ -27,7 +27,7 @@
       set('stToday', rows.filter(function (s) { return String(s.session_date).slice(0, 10) === today; }).length);
       set('stTotal', rows.length);
       App.fillTable('openBody', open, [
-        function (s) { return '<td>' + App.esc(s.subject_name) + '</td>'; },
+        function (s) { return '<td>' + App.esc(s.subject_name) + App.examTag(s) + '</td>'; },
         function (s) { return '<td>' + App.esc(App.fmtDate(s.session_date)) + '</td>'; },
         function (s) { return '<td>' + App.esc(s.room) + '</td>'; },
         function (s) { return '<td>' + App.esc(s.instructor_name) + '</td>'; },

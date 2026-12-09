@@ -30,18 +30,19 @@ INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59840107, 'Gwyneth Anne L. Flores',       '4E5F6071'),
 (59840108, 'Harold James B. Morales',      '5F607182');
 
-INSERT INTO schedule (subject_name, day, start_time, end_time, room) VALUES
-('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301'),
-('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2'),
-('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1'),
-('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3'),
-('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab'),
-('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2'),
-('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204'),
-('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym'),
-('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305'),
-('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210'),
-('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4');
+-- instructor_id = the instructor who handles the subject (users 3-10 above)
+INSERT INTO schedule (subject_name, day, start_time, end_time, room, instructor_id) VALUES
+('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 3),
+('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     4),
+('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     5),
+('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     5),
+('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  6),
+('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     7),
+('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 8),
+('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      8),
+('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 9),
+('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 10),
+('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     3);
 
 -- every student takes schedules 1-10; the first six also take schedule 11
 INSERT INTO student_schedule (student_id, schedule_id)

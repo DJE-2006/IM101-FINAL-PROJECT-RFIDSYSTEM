@@ -2,12 +2,16 @@
 (function () {
   'use strict';
   var students = [], schedules = {}, scheduleRows = [], editing = null;
+  var picked = {}, shown = [];   // bulk selection (student_id -> true), rows currently listed
   var dlg = document.getElementById('dlg'), form = document.getElementById('form');
 
   function load() {
     return Promise.all([App.api('students/list.php'), App.api('schedules/list.php')]).then(function (r) {
       if (!r[0].ok) { App.showMsg('pageMsg', r[0].message || 'Could not load students.'); students = []; }
       else students = r[0].data;
+      var exists = {};
+      students.forEach(function (s) { exists[s.student_id] = true; });
+      Object.keys(picked).forEach(function (id) { if (!exists[id]) delete picked[id]; });   // deleted meanwhile
       scheduleRows = r[1].ok ? r[1].data : [];
       schedules = {};
       scheduleRows.forEach(function (s) { schedules[s.schedule_id] = s; });
@@ -28,7 +32,13 @@
       return hit && inSched;
     });
     document.getElementById('count').textContent = rows.length + ' of ' + students.length + ' students';
+    shown = rows;
     App.fillTable('body', rows, [
+      function (s) {
+        var id = App.esc(s.student_id);
+        return '<td class="pick"><input type="checkbox" data-pick="' + id + '"' + (picked[s.student_id] ? ' checked' : '') +
+          ' aria-label="Select ' + App.esc(s.student_name) + '"></td>';
+      },
       function (s) { return '<td>' + App.esc(s.student_id) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.student_name) + '</td>'; },
       function (s) {
@@ -46,7 +56,56 @@
           '<button type="button" class="small danger" data-del="' + App.esc(s.student_id) + '">Delete</button></td>';
       }
     ], 'No students found.');
+    updateBulk();
   }
+
+  // ---- select many students, then add them all to one class (enroll.php mode 'add')
+  function pickedIds() { return Object.keys(picked).map(Number); }
+  function updateBulk() {
+    var n = pickedIds().length, all = document.getElementById('pickAll');
+    document.getElementById('bulkBar').hidden = n === 0;
+    document.getElementById('pickCount').textContent = n + ' student' + (n === 1 ? '' : 's') + ' selected';
+    var on = shown.filter(function (s) { return picked[s.student_id]; }).length;
+    all.checked = shown.length > 0 && on === shown.length;
+    all.indeterminate = on > 0 && on < shown.length;
+  }
+  document.getElementById('pickAll').addEventListener('change', function (e) {
+    shown.forEach(function (s) { if (e.target.checked) picked[s.student_id] = true; else delete picked[s.student_id]; });
+    render();
+  });
+  document.getElementById('bulkClear').addEventListener('click', function () { picked = {}; render(); });
+
+  var bulkDlg = document.getElementById('bulkDlg'), bulkForm = document.getElementById('bulkForm');
+  document.getElementById('bulkAdd').addEventListener('click', function () {
+    App.showMsg('bulkMsg', '');
+    App.fillSelect('bulkSched', scheduleRows, 'schedule_id', function (s) {
+      return App.scheduleLabel(s) + (s.instructor_name ? ' - ' + s.instructor_name : '') + ' [' + (s.enrolled_count || 0) + ' enrolled]';
+    }, 'Select a class');
+    var keep = document.getElementById('fSched').value;
+    if (keep) document.getElementById('bulkSched').value = keep;
+    document.getElementById('bulkList').innerHTML = students.filter(function (s) { return picked[s.student_id]; }).map(function (s) {
+      return '<div>' + App.esc(s.student_name) + ' <span style="color:#888">(' + App.esc(s.student_id) + ')</span></div>';
+    }).join('');
+    document.getElementById('bulkSave').textContent = 'Add ' + pickedIds().length + ' to class';
+    bulkDlg.showModal();
+  });
+  document.getElementById('bulkCancel').addEventListener('click', function () { bulkDlg.close(); });
+  bulkForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var sid = document.getElementById('bulkSched').value;
+    if (!sid) { App.showMsg('bulkMsg', 'Choose the class to add the students to.'); return; }
+    var btn = document.getElementById('bulkSave');
+    btn.disabled = true;
+    App.api('schedules/enroll.php', { body: { schedule_id: parseInt(sid, 10), student_ids: pickedIds(), mode: 'add' } }).then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) { App.showMsg('bulkMsg', res.message || 'Could not add the students.'); return; }
+      bulkDlg.close();
+      picked = {};
+      var s = schedules[sid];
+      App.showMsg('pageMsg', (res.message || 'Students added') + (s ? ' (' + s.subject_name + ', ' + s.day + ').' : '.'), 'ok');
+      load();
+    });
+  });
 
   function open(student) {
     editing = student || null;
@@ -136,6 +195,13 @@
     var known = !editing && students.some(function (s) { return String(s.student_id) === String(parseInt(id, 10)); });
     App.showMsg('formMsg', known ? 'Student ' + id + ' is already registered. Use Edit on the list instead.' : '');
     if (!known) (form.rfid_uid.value ? form.student_name : form.rfid_uid).focus();
+  });
+
+  document.getElementById('body').addEventListener('change', function (e) {
+    var id = e.target.getAttribute('data-pick');
+    if (!id) return;
+    if (e.target.checked) picked[id] = true; else delete picked[id];
+    updateBulk();
   });
 
   document.getElementById('body').addEventListener('click', function (e) {

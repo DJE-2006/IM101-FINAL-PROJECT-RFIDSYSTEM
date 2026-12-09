@@ -9,7 +9,8 @@ $sid = int_in('session_id');
 require_session_access($me, $sid);
 $st = db()->prepare("SELECT a.attendance_id, a.student_id, s.student_name, a.date,
         to_char(a.time_in,'HH24:MI:SS') AS time_in, to_char(a.time_out,'HH24:MI:SS') AS time_out,
-        a.status, a.time_in_method, fn_minutes_late(sch.start_time, a.time_in) AS minutes_late, sch.subject_name
+        a.status, a.time_in_method, sch.subject_name,
+        fn_minutes_late(coalesce(cs.exam_start, sch.start_time), a.time_in) AS minutes_late
     FROM attendance a
     JOIN student s        ON s.student_id = a.student_id
     JOIN class_session cs ON cs.session_id = a.session_id

@@ -79,6 +79,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid #7aa0d6; ou
 .toolbar { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
 .toolbar .field { margin-bottom: 0; }
 .toolbar input, .toolbar select { width: auto; min-width: 180px; }
+.toolbar input[type=checkbox] { min-width: 0; width: auto !important; }   /* keep tick boxes next to their label */
 .checklist { max-height: 220px; overflow: auto; border: 1px solid var(--border); padding: 6px 8px; }
 .checklist label { font-weight: normal; display: flex; gap: 6px; align-items: center; margin: 3px 0; }
 .checklist input { width: auto; }
@@ -101,6 +102,20 @@ td.empty { text-align: center; color: var(--muted); padding: 18px; }
 .tag.Absent { color: var(--bad); border-color: #e3a8a2; background: #fdf0ee; }
 .tag.Closed { color: #555; border-color: #c5c9cf; background: #f1f2f4; }
 .tag.Barcode, .tag.NoCard { color: #3d4f7a; border-color: #b4c0dc; background: #eef1f8; font-weight: normal; }
+.tag.Exam { color: #6b3d00; border-color: #e0b070; background: #fff3e0; }
+
+/* Bulk selection (Students page) */
+th.pick, td.pick { width: 1%; text-align: center; }
+th.pick input, td.pick input { width: auto; margin: 0; }
+.bulkbar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; margin-bottom: 8px;
+  background: #eef3fb; border: 1px solid #b9c9e6; }
+.bulkbar[hidden] { display: none; }
+.bulkbar span { font-weight: bold; margin-right: auto; }
+/* Exam fields on the Start session form */
+.exam-fields { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; padding: 8px; margin-top: 8px;
+  background: #fff8ee; border: 1px solid #ecd2a8; }
+.exam-fields[hidden] { display: none; }
+.exam-fields .field { margin-bottom: 0; }
 
 /* Messages */
 .msg { padding: 8px 12px; border: 1px solid; margin-bottom: 12px; display: none; }

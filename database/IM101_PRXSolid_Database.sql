@@ -59,8 +59,11 @@ CREATE TABLE schedule (
     start_time    TIME          NOT NULL,
     end_time      TIME          NOT NULL,
     room          VARCHAR(50)   NOT NULL DEFAULT 'TBA',
+    instructor_id INTEGER,      -- who handles the subject (NULL = not assigned)
     CONSTRAINT ck_schedule_day  CHECK (day IN ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday')),
-    CONSTRAINT ck_schedule_time CHECK (end_time > start_time)
+    CONSTRAINT ck_schedule_time CHECK (end_time > start_time),
+    CONSTRAINT fk_schedule_instructor FOREIGN KEY (instructor_id) REFERENCES app_user(user_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- ---------------------------------------------------------------------
@@ -85,7 +88,17 @@ CREATE TABLE class_session (
     session_date   DATE         NOT NULL DEFAULT CURRENT_DATE,
     instructor_id  INTEGER      NOT NULL,
     status         VARCHAR(10)  NOT NULL DEFAULT 'open',
+    session_type   VARCHAR(10)  NOT NULL DEFAULT 'class',   -- 'class' or 'exam'
+    exam_label     VARCHAR(50),                             -- e.g. Midterm exam
+    exam_start     TIME,        -- exam's own time and room; NULL = as scheduled
+    exam_end       TIME,
+    exam_room      VARCHAR(50),
     CONSTRAINT ck_session_status CHECK (status IN ('open', 'closed')),
+    CONSTRAINT ck_session_type   CHECK (session_type IN ('class', 'exam')),
+    CONSTRAINT ck_session_exam_label CHECK (session_type <> 'exam' OR coalesce(length(trim(exam_label)), 0) > 0),
+    CONSTRAINT ck_session_exam_only  CHECK (session_type = 'exam'
+        OR (exam_label IS NULL AND exam_start IS NULL AND exam_end IS NULL AND exam_room IS NULL)),
+    CONSTRAINT ck_session_exam_time  CHECK (exam_start IS NULL OR exam_end IS NULL OR exam_end > exam_start),
     CONSTRAINT uq_session_schedule_date UNIQUE (schedule_id, session_date),
     CONSTRAINT fk_session_schedule   FOREIGN KEY (schedule_id)   REFERENCES schedule(schedule_id)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -146,6 +159,8 @@ CREATE INDEX schedule_endtime_index       ON schedule (end_time);
 CREATE INDEX session_date_index           ON class_session (session_date);
 CREATE INDEX session_instructor_index     ON class_session (instructor_id);
 CREATE INDEX session_schedule_index       ON class_session (schedule_id);
+CREATE INDEX session_type_index           ON class_session (session_type);
+CREATE INDEX schedule_instructor_index    ON schedule (instructor_id);
 CREATE INDEX user_role_index              ON app_user (role);
 CREATE INDEX student_schedule_sched_index ON student_schedule (schedule_id);
 CREATE INDEX audit_log_time_index         ON audit_log (logged_at);
@@ -176,7 +191,8 @@ $$;
 -- FUNCTION 2: fn_is_late(session_id, time_in, grace_minutes) -> BOOLEAN
 -- Business rule (CC105 FR "Detect late attendance"): a student is LATE
 -- when they tap more than the grace period (default 15 minutes) after
--- the scheduled start time of the class session.
+-- the scheduled start time of the class session. On an exam day the
+-- exam's own start time is used when it has one (class_session.exam_start).
 -- Used by: trg_attendance_before_insert / trg_attendance_before_update
 --          to set attendance.status automatically on every RFID tap.
 -- =====================================================================
@@ -190,7 +206,7 @@ AS $$
 DECLARE
     v_start TIME;
 BEGIN
-    SELECT sch.start_time INTO v_start
+    SELECT coalesce(cs.exam_start, sch.start_time) INTO v_start
       FROM class_session cs
       JOIN schedule sch ON sch.schedule_id = cs.schedule_id
      WHERE cs.session_id = p_session_id;
@@ -277,6 +293,37 @@ AS $$
           JOIN class_session cs ON cs.session_id = p_session_id
          WHERE u.user_id = p_user_id
            AND (u.role = 'admin' OR cs.instructor_id = u.user_id)
+    );
+$$;
+
+-- ---- objects/functions/fn_can_manage_schedule.sql
+-- =====================================================================
+-- HELPER: fn_can_manage_schedule(user_id, schedule_id) -> BOOLEAN
+-- The one place for the subject ownership rule (a helper, not one of
+-- the 12 graded objects).
+--   Subject owner = the instructor who handles it (schedule.instructor_id).
+--   * admin       -> may edit, delete and enroll students in every subject
+--   * instructor  -> only in the subjects they handle (the ones they added
+--                    themselves, or that an admin assigned to them)
+-- Starting a class session is not limited by this: any instructor may
+-- start any class (e.g. a substitute), see fn_can_manage_session.
+-- The role is read from app_user on every call. Unknown user or
+-- schedule -> FALSE.
+-- Used by: api/schedules/list.php (can_edit), save.php, delete.php,
+--          enroll.php.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION fn_can_manage_schedule(p_user_id     INTEGER,
+                                                  p_schedule_id INTEGER)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+          FROM app_user u
+          JOIN schedule sch ON sch.schedule_id = p_schedule_id
+         WHERE u.user_id = p_user_id
+           AND (u.role = 'admin' OR sch.instructor_id = u.user_id)
     );
 $$;
 
@@ -485,7 +532,8 @@ DECLARE
     v_auto_out    INTEGER := 0;
 BEGIN
     BEGIN
-        SELECT cs.status, sch.end_time
+        -- class end time, or the exam's own end time on an exam day
+        SELECT cs.status, coalesce(cs.exam_end, sch.end_time)
           INTO v_status, v_end_time
           FROM class_session cs
           JOIN schedule sch ON sch.schedule_id = cs.schedule_id
@@ -722,7 +770,7 @@ BEGIN
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Present') AS present,
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Late')    AS late,
                COUNT(a.attendance_id) FILTER (WHERE a.status = 'Absent')  AS absent,
-               COALESCE(SUM(fn_minutes_late(sch.start_time, a.time_in))
+               COALESCE(SUM(fn_minutes_late(coalesce(cs.exam_start, sch.start_time), a.time_in))
                         FILTER (WHERE a.status = 'Late'), 0)              AS minutes_late,
                fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) AS rate,
                fn_attendance_rate(s.student_id, p_schedule_id, p_date_from, p_date_to) < 80 AS at_risk
@@ -824,7 +872,10 @@ BEGIN
 
     IF p_session_id IS NOT NULL THEN
         -- kiosk is set to one classroom session
-        SELECT cs.session_id, sch.subject_name, sch.start_time
+        -- (on an exam day: the exam's start time, and its name after the subject)
+        SELECT cs.session_id,
+               left(sch.subject_name || coalesce(' - ' || cs.exam_label, ''), 100),
+               coalesce(cs.exam_start, sch.start_time)
           INTO v_session_id, v_subject, v_start
           FROM class_session cs
           JOIN schedule sch ON sch.schedule_id = cs.schedule_id
@@ -833,7 +884,9 @@ BEGIN
            AND cs.status = 'open';
     ELSE
         -- the student's open class today (closest start time first)
-        SELECT cs.session_id, sch.subject_name, sch.start_time
+        SELECT cs.session_id,
+               left(sch.subject_name || coalesce(' - ' || cs.exam_label, ''), 100),
+               coalesce(cs.exam_start, sch.start_time)
           INTO v_session_id, v_subject, v_start
           FROM class_session cs
           JOIN schedule sch          ON sch.schedule_id = cs.schedule_id
@@ -841,7 +894,7 @@ BEGIN
          WHERE ss.student_id = v_student_id
            AND cs.session_date = CURRENT_DATE
            AND cs.status = 'open'
-         ORDER BY abs(EXTRACT(EPOCH FROM (sch.start_time - LOCALTIME)))
+         ORDER BY abs(EXTRACT(EPOCH FROM (coalesce(cs.exam_start, sch.start_time) - LOCALTIME)))
          LIMIT 1;
     END IF;
 
@@ -893,29 +946,46 @@ $$;
 
 -- ---- objects/procedures/sp_start_session.sql
 -- =====================================================================
--- PROCEDURE 1: sp_start_session(schedule_id, instructor_id)
+-- PROCEDURE 1: sp_start_session(schedule_id, instructor_id, ..., exam)
 -- CC105 Transaction Map: CLASS SESSION MANAGEMENT (start of class).
 -- Business rules:
 --   * the user must exist and be an instructor or admin
 --   * the schedule must exist and have at least one enrolled student
 --   * only one session per schedule per day: if today's session is
 --     already open it is returned, if it was closed it cannot reopen
+--   * exam day: give p_exam_label (e.g. 'Midterm exam') and the session
+--     is an exam. It may have its own start/end time and room; NULL keeps
+--     the class schedule's. Late and auto time-out then use the exam time.
+--     A time or room without an exam name is refused.
 -- Returns the session id and a message (OUT through INOUT params).
--- Called from: api/sessions/start.php ("Start Session" button).
+-- Called from: api/sessions/start.php ("Start session" button).
+-- Demo: CALL sp_start_session(1, 3, NULL, NULL, 'Midterm exam', '13:00', '15:00', 'Gym');
 -- =====================================================================
+DROP PROCEDURE IF EXISTS sp_start_session(INTEGER, INTEGER, INTEGER, TEXT);   -- old signature (before exams)
+
 CREATE OR REPLACE PROCEDURE sp_start_session(
     p_schedule_id   INTEGER,
     p_instructor_id INTEGER,
     INOUT p_session_id INTEGER DEFAULT NULL,
-    INOUT p_message    TEXT    DEFAULT NULL)
+    INOUT p_message    TEXT    DEFAULT NULL,
+    p_exam_label    VARCHAR DEFAULT NULL,
+    p_exam_start    TIME    DEFAULT NULL,
+    p_exam_end      TIME    DEFAULT NULL,
+    p_exam_room     VARCHAR DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
 DECLARE
     v_role     VARCHAR(20);
     v_day      VARCHAR(20);
     v_subject  VARCHAR(100);
+    v_start    TIME;
+    v_end      TIME;
+    v_room     VARCHAR(50);
     v_status   VARCHAR(10);
+    v_type     VARCHAR(10);
     v_enrolled INTEGER;
+    v_label    VARCHAR(50) := nullif(trim(p_exam_label), '');
+    v_xroom    VARCHAR(50) := nullif(trim(p_exam_room), '');
     v_today    VARCHAR(20) := trim(to_char(CURRENT_DATE, 'Day'));
 BEGIN
     SELECT role INTO v_role FROM app_user WHERE user_id = p_instructor_id;
@@ -923,10 +993,19 @@ BEGIN
         RAISE EXCEPTION 'User % does not exist', p_instructor_id;
     END IF;
 
-    SELECT day, subject_name INTO v_day, v_subject
+    SELECT day, subject_name, start_time, end_time, room
+      INTO v_day, v_subject, v_start, v_end, v_room
       FROM schedule WHERE schedule_id = p_schedule_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Schedule % does not exist', p_schedule_id;
+    END IF;
+
+    IF v_label IS NULL AND (p_exam_start IS NOT NULL OR p_exam_end IS NOT NULL OR v_xroom IS NOT NULL) THEN
+        RAISE EXCEPTION 'Give the exam a name (e.g. Midterm exam) to set its own time or room';
+    END IF;
+    IF v_label IS NOT NULL AND coalesce(p_exam_end, v_end) <= coalesce(p_exam_start, v_start) THEN
+        RAISE EXCEPTION 'The exam must end after it starts (% to %)',
+            to_char(coalesce(p_exam_start, v_start), 'HH24:MI'), to_char(coalesce(p_exam_end, v_end), 'HH24:MI');
     END IF;
 
     SELECT COUNT(*) INTO v_enrolled FROM student_schedule WHERE schedule_id = p_schedule_id;
@@ -934,7 +1013,7 @@ BEGIN
         RAISE EXCEPTION 'No students are enrolled in % yet', v_subject;
     END IF;
 
-    SELECT session_id, status INTO p_session_id, v_status
+    SELECT session_id, status, session_type INTO p_session_id, v_status, v_type
       FROM class_session
      WHERE schedule_id = p_schedule_id AND session_date = CURRENT_DATE;
 
@@ -942,19 +1021,35 @@ BEGIN
         IF v_status = 'closed' THEN
             RAISE EXCEPTION 'Today''s session of % is already closed', v_subject;
         END IF;
-        p_message := format('Session %s of %s is already open', p_session_id, v_subject);
+        p_message := format('%s %s of %s is already open',
+                            CASE WHEN v_type = 'exam' THEN 'Exam session' ELSE 'Session' END, p_session_id, v_subject);
         RETURN;
     END IF;
 
-    INSERT INTO class_session (schedule_id, session_date, instructor_id, status)
-    VALUES (p_schedule_id, CURRENT_DATE, p_instructor_id, 'open')
+    INSERT INTO class_session (schedule_id, session_date, instructor_id, status,
+                               session_type, exam_label, exam_start, exam_end, exam_room)
+    VALUES (p_schedule_id, CURRENT_DATE, p_instructor_id, 'open',
+            CASE WHEN v_label IS NULL THEN 'class' ELSE 'exam' END,
+            v_label, p_exam_start, p_exam_end, v_xroom)
     RETURNING session_id INTO p_session_id;
 
-    INSERT INTO audit_log (table_name, action, details)
-    VALUES ('class_session', 'STARTED',
-            format('Session %s of %s started by user %s', p_session_id, v_subject, p_instructor_id));
-
-    p_message := format('Session %s of %s started (%s students enrolled)', p_session_id, v_subject, v_enrolled);
+    IF v_label IS NULL THEN
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES ('class_session', 'STARTED',
+                format('Session %s of %s started by user %s', p_session_id, v_subject, p_instructor_id));
+        p_message := format('Session %s of %s started (%s students enrolled)', p_session_id, v_subject, v_enrolled);
+    ELSE
+        INSERT INTO audit_log (table_name, action, details)
+        VALUES ('class_session', 'EXAM_STARTED',
+                left(format('Exam session %s (%s) of %s started by user %s, %s-%s in %s',
+                            p_session_id, v_label, v_subject, p_instructor_id,
+                            to_char(coalesce(p_exam_start, v_start), 'HH24:MI'),
+                            to_char(coalesce(p_exam_end, v_end), 'HH24:MI'), coalesce(v_xroom, v_room)), 255));
+        p_message := format('Exam session %s of %s started: %s, %s-%s in %s (%s students enrolled)',
+                            p_session_id, v_subject, v_label,
+                            to_char(coalesce(p_exam_start, v_start), 'HH24:MI'),
+                            to_char(coalesce(p_exam_end, v_end), 'HH24:MI'), coalesce(v_xroom, v_room), v_enrolled);
+    END IF;
     IF v_day <> v_today THEN
         p_message := p_message || format('. Note: this class is scheduled on %s, today is %s', v_day, v_today);
     END IF;
@@ -993,18 +1088,19 @@ INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59840107, 'Gwyneth Anne L. Flores',       '4E5F6071'),
 (59840108, 'Harold James B. Morales',      '5F607182');
 
-INSERT INTO schedule (subject_name, day, start_time, end_time, room) VALUES
-('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301'),
-('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2'),
-('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1'),
-('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3'),
-('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab'),
-('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2'),
-('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204'),
-('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym'),
-('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305'),
-('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210'),
-('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4');
+-- instructor_id = the instructor who handles the subject (users 3-10 above)
+INSERT INTO schedule (subject_name, day, start_time, end_time, room, instructor_id) VALUES
+('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 3),
+('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     4),
+('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     5),
+('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     5),
+('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  6),
+('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     7),
+('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 8),
+('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      8),
+('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 9),
+('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 10),
+('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     3);
 
 -- every student takes schedules 1-10; the first six also take schedule 11
 INSERT INTO student_schedule (student_id, schedule_id)

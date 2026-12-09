@@ -36,6 +36,22 @@ function require_session_access(array $u, int $sessionId): void
     if (!$yes($r['allowed'])) json_err('This is not your class session', 403);
 }
 
+// Subject ownership: may this user edit this schedule and its class list?
+// The rule lives in SQL (fn_can_manage_schedule: admins, or the instructor who
+// handles the subject); this turns its answer into 404 or 403.
+function require_schedule_access(array $u, int $scheduleId): void
+{
+    try {
+        $st = db()->prepare('SELECT EXISTS (SELECT 1 FROM schedule WHERE schedule_id = ?) AS found,
+                                    fn_can_manage_schedule(?, ?) AS allowed');
+        $st->execute([$scheduleId, (int)$u['user_id'], $scheduleId]);
+        $r = $st->fetch();
+    } catch (PDOException $e) { json_err(db_error($e), 500); }
+    $yes = fn($v) => in_array($v, [true, 't', 1, '1'], true);
+    if (!$yes($r['found'])) json_err('Schedule not found', 404);
+    if (!$yes($r['allowed'])) json_err('This subject is handled by another instructor', 403);
+}
+
 // For public/ pages: redirect to login instead of JSON.
 function page_require_role(string ...$roles): array
 {

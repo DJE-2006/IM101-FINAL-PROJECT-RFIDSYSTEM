@@ -78,7 +78,10 @@ BEGIN
 
     IF p_session_id IS NOT NULL THEN
         -- kiosk is set to one classroom session
-        SELECT cs.session_id, sch.subject_name, sch.start_time
+        -- (on an exam day: the exam's start time, and its name after the subject)
+        SELECT cs.session_id,
+               left(sch.subject_name || coalesce(' - ' || cs.exam_label, ''), 100),
+               coalesce(cs.exam_start, sch.start_time)
           INTO v_session_id, v_subject, v_start
           FROM class_session cs
           JOIN schedule sch ON sch.schedule_id = cs.schedule_id
@@ -87,7 +90,9 @@ BEGIN
            AND cs.status = 'open';
     ELSE
         -- the student's open class today (closest start time first)
-        SELECT cs.session_id, sch.subject_name, sch.start_time
+        SELECT cs.session_id,
+               left(sch.subject_name || coalesce(' - ' || cs.exam_label, ''), 100),
+               coalesce(cs.exam_start, sch.start_time)
           INTO v_session_id, v_subject, v_start
           FROM class_session cs
           JOIN schedule sch          ON sch.schedule_id = cs.schedule_id
@@ -95,7 +100,7 @@ BEGIN
          WHERE ss.student_id = v_student_id
            AND cs.session_date = CURRENT_DATE
            AND cs.status = 'open'
-         ORDER BY abs(EXTRACT(EPOCH FROM (sch.start_time - LOCALTIME)))
+         ORDER BY abs(EXTRACT(EPOCH FROM (coalesce(cs.exam_start, sch.start_time) - LOCALTIME)))
          LIMIT 1;
     END IF;
 

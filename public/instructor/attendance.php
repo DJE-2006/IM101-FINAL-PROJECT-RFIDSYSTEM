@@ -4,7 +4,8 @@ require __DIR__ . '/../partials/header.php';
 ?>
 <div class="page-head">
   <div><h1>Attendance</h1><p class="sub" id="subtitle">Choose a class session to see who tapped in.</p></div>
-  <div class="no-print"><button type="button" id="refreshBtn">Refresh</button> <button type="button" onclick="window.print()">Print</button></div>
+  <div class="no-print"><button type="button" id="refreshBtn">Refresh</button> <button type="button" onclick="window.print()">Print</button>
+    <button type="button" class="danger" id="closeBtn" hidden title="Done taking attendance: students who did not tap are marked Absent">Close attendance</button></div>
 </div>
 <div id="pageMsg" class="msg" role="alert"></div>
 <div class="panel">

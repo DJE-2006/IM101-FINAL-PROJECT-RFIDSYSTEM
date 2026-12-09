@@ -10,8 +10,12 @@
   function loadAttendance() {
     var id = sel.value;
     if (!id) return;
-    var s = sessions.filter(function (x) { return String(x.session_id) === id; })[0];
-    if (s) document.getElementById('subtitle').textContent = s.subject_name + ' - ' + App.fmtDate(s.session_date) + ' - ' + (s.room || '') + ' - ' + App.cap(s.status);
+    var s = current();
+    if (s) {
+      document.getElementById('subtitle').innerHTML = App.esc(s.subject_name) + App.examTag(s) + ' - ' + App.esc(App.fmtDate(s.session_date)) +
+        ' - ' + App.esc(App.fmtTime(s.start_time) + '-' + App.fmtTime(s.end_time)) + ' - ' + App.esc(s.room || '') + ' - ' + App.tag(s.status);
+    }
+    document.getElementById('closeBtn').hidden = !(s && App.cap(s.status) === 'Open');
     App.api('attendance/list.php', { params: { session_id: id } }).then(function (r) {
       if (!r.ok) { App.showMsg('pageMsg', r.message || 'Could not load attendance.'); return; }
       var rows = r.data || [];
@@ -67,16 +71,48 @@
   document.getElementById('auto').addEventListener('change', schedule);
   document.getElementById('refreshBtn').addEventListener('click', loadAttendance);
 
+  // Done taking attendance: close the session (txn_close_session). Everyone who did not
+  // tap becomes Absent, missing time-outs get the end time, and the kiosk stops for it.
+  document.getElementById('closeBtn').addEventListener('click', function () {
+    var s = current();
+    if (!s) return;
+    App.confirm('Close attendance for ' + s.subject_name + (s.exam_label ? ' (' + s.exam_label + ')' : '') + ' on ' +
+      App.fmtDate(s.session_date) + '? Students who did not tap will be marked Absent and the kiosk will stop accepting taps for it.').then(function (yes) {
+      if (!yes) return;
+      var btn = document.getElementById('closeBtn');
+      btn.disabled = true;
+      App.api('sessions/close.php', { body: { session_id: parseInt(s.session_id, 10) } }).then(function (res) {
+        btn.disabled = false;
+        var text = (res.data && (res.data.result || res.data.message)) || res.message;
+        if (!res.ok) App.showMsg('pageMsg', text || 'Could not close the session.');
+        else App.showMsg('pageMsg', text || 'Attendance closed.', 'ok');
+        loadSessions(String(s.session_id));
+      });
+    });
+  });
+
+  function current() {
+    return sessions.filter(function (x) { return String(x.session_id) === sel.value; })[0];
+  }
+
+  function loadSessions(want) {
+    return App.api('sessions/list.php').then(function (r) {
+      sessions = r.ok ? r.data : [];
+      App.fillSelect(sel, sessions, 'session_id', function (s) {
+        return App.fmtDate(s.session_date) + ' - ' + s.subject_name + (s.exam_label ? ' - ' + s.exam_label : '') + ' (' + App.cap(s.status) + ')';
+      }, sessions.length ? 'Select a session' : 'No sessions yet');
+      if (want) { sel.value = want; loadAttendance(); }
+    });
+  }
+
   App.requireUser().then(function () {
-    return App.api('sessions/list.php');
-  }).then(function (r) {
-    sessions = r.ok ? r.data : [];
-    App.fillSelect(sel, sessions, 'session_id', function (s) {
-      return App.fmtDate(s.session_date) + ' - ' + s.subject_name + ' (' + App.cap(s.status) + ')';
-    }, sessions.length ? 'Select a session' : 'No sessions yet');
     var want = new URLSearchParams(location.search).get('session_id');
-    if (!want) { var open = sessions.filter(function (s) { return App.cap(s.status) === 'Open'; })[0]; if (open) want = String(open.session_id); }
-    if (want) { sel.value = want; loadAttendance(); }
-    schedule();
+    return loadSessions(want).then(function () {
+      if (!want) {
+        var open = sessions.filter(function (s) { return App.cap(s.status) === 'Open'; })[0];
+        if (open) { sel.value = String(open.session_id); loadAttendance(); }
+      }
+      schedule();
+    });
   });
 })();

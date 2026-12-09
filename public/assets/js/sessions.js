@@ -32,8 +32,9 @@
     App.fillTable('body', rows, [
       function (s) { return '<td>' + App.esc(s.session_id) + '</td>'; },
       function (s) { return '<td>' + App.esc(App.fmtDate(s.session_date)) + '</td>'; },
-      function (s) { return '<td>' + App.esc(s.subject_name) + '</td>'; },
+      function (s) { return '<td>' + App.esc(s.subject_name) + App.examTag(s) + '</td>'; },
       function (s) {
+        // the API already gives the exam's own time and room when it has them
         var sc = byId[s.schedule_id];
         var st = s.start_time || (sc && sc.start_time), en = s.end_time || (sc && sc.end_time);
         return '<td>' + App.esc(st ? App.fmtTime(st) + ' - ' + App.fmtTime(en) : '') + '</td>';
@@ -55,14 +56,33 @@
     e.preventDefault();
     var id = document.getElementById('schedule_id').value;
     if (!id) { App.showMsg('pageMsg', 'Select a schedule first.'); return; }
+    var body = { schedule_id: parseInt(id, 10) };
+    if (document.getElementById('isExam').checked) {
+      var v = function (k) { return document.getElementById(k).value.trim(); };
+      body.exam = true;
+      body.exam_label = v('exam_label');
+      body.exam_start = v('exam_start');
+      body.exam_end = v('exam_end');
+      body.exam_room = v('exam_room');
+      if (!body.exam_label) { App.showMsg('pageMsg', 'Name the exam (e.g. Midterm exam).'); document.getElementById('exam_label').focus(); return; }
+      if (body.exam_start && body.exam_end && body.exam_end <= body.exam_start) {
+        App.showMsg('pageMsg', 'The exam must end after it starts.'); return;
+      }
+    }
     var btn = document.getElementById('startBtn');
     btn.disabled = true;
-    App.api('sessions/start.php', { body: { schedule_id: parseInt(id, 10) } }).then(function (res) {
+    App.api('sessions/start.php', { body: body }).then(function (res) {
       btn.disabled = false;
       if (!res.ok) { App.showMsg('pageMsg', res.message || 'Could not start the session.'); return; }
       App.showMsg('pageMsg', (res.data && res.data.message) || 'Session started.', 'ok');
       load();
     });
+  });
+
+  document.getElementById('isExam').addEventListener('change', function (e) {
+    document.getElementById('examFields').hidden = !e.target.checked;
+    document.getElementById('startBtn').textContent = e.target.checked ? 'Start exam' : 'Start session';
+    if (e.target.checked) document.getElementById('exam_label').focus();
   });
 
   document.getElementById('body').addEventListener('click', function (e) {

@@ -86,7 +86,8 @@ DICT = {
         ("day", "Day of the week (Monday-Saturday, CHECK)", "VARCHAR", "20", "NO", "NO", "NO", ""),
         ("start_time", "Class start time", "TIME", "-", "NO", "NO", "NO", ""),
         ("end_time", "Class end time (CHECK end &gt; start)", "TIME", "-", "NO", "NO", "NO", ""),
-        ("room", "Class location (default TBA)", "VARCHAR", "50", "NO", "NO", "NO", "")],
+        ("room", "Class location (default TBA)", "VARCHAR", "50", "NO", "NO", "NO", ""),
+        ("instructor_id", "Instructor who handles the subject (NULL = not assigned)", "INTEGER", "-", "NO", "NO", "YES", "App_User (SET NULL)")],
     "STUDENT_SCHEDULE": [
         ("student_id", "ID of the student", "INTEGER", "-", "NO", "YES", "YES", "Student (CASCADE)"),
         ("schedule_id", "ID of the schedule", "INTEGER", "-", "NO", "YES", "YES", "Schedule (CASCADE)")],
@@ -95,7 +96,12 @@ DICT = {
         ("schedule_id", "ID of the schedule", "INTEGER", "-", "NO", "NO", "YES", "Schedule (RESTRICT)"),
         ("session_date", "Date of the class session", "DATE", "-", "NO", "NO", "NO", ""),
         ("instructor_id", "ID of the instructor", "INTEGER", "-", "NO", "NO", "YES", "App_User (RESTRICT)"),
-        ("status", "open or closed (CHECK, default open)", "VARCHAR", "10", "NO", "NO", "NO", "")],
+        ("status", "open or closed (CHECK, default open)", "VARCHAR", "10", "NO", "NO", "NO", ""),
+        ("session_type", "class or exam (CHECK, default class)", "VARCHAR", "10", "NO", "NO", "NO", ""),
+        ("exam_label", "Exam name, e.g. Midterm exam (required for an exam)", "VARCHAR", "50", "NO", "NO", "NO", ""),
+        ("exam_start", "Exam's own start time (NULL = class start)", "TIME", "-", "NO", "NO", "NO", ""),
+        ("exam_end", "Exam's own end time (NULL = class end)", "TIME", "-", "NO", "NO", "NO", ""),
+        ("exam_room", "Exam's own room (NULL = class room)", "VARCHAR", "50", "NO", "NO", "NO", "")],
     "ATTENDANCE": [
         ("attendance_id", "Unique ID of attendance record", "SERIAL (INTEGER)", "-", "YES", "YES", "NO", ""),
         ("student_id", "ID of the student", "INTEGER", "-", "NO", "NO", "YES", "Student (CASCADE)"),
@@ -127,7 +133,8 @@ INDEXES = [
     ("Class_Session", "session_id", "class_session_pkey (PK)"),
     ("Class_Session", "schedule_id, session_date", "uq_session_schedule_date (UNIQUE)"),
     ("Class_Session", "session_date", "session_date_index"), ("Class_Session", "instructor_id", "session_instructor_index"),
-    ("Class_Session", "schedule_id", "session_schedule_index"), ("App_User", "user_id", "app_user_pkey (PK)"),
+    ("Class_Session", "schedule_id", "session_schedule_index"), ("Class_Session", "session_type", "session_type_index"),
+    ("Schedule", "instructor_id", "schedule_instructor_index"), ("App_User", "user_id", "app_user_pkey (PK)"),
     ("App_User", "username", "uq_user_username (UNIQUE)"), ("App_User", "role", "user_role_index"),
     ("Audit_Log", "logged_at", "audit_log_time_index")]
 
@@ -137,6 +144,7 @@ CONSTRAINTS = [
     ("SCHEDULE &amp; STUDENT_SCHEDULE", "CASCADE", "Deleting a schedule removes its enrollments."),
     ("SCHEDULE &amp; CLASS_SESSION", "RESTRICT", "A schedule with sessions cannot be deleted (shown in Figure: schedule delete blocked)."),
     ("APP_USER &amp; CLASS_SESSION", "RESTRICT", "An instructor with sessions cannot be deleted."),
+    ("APP_USER &amp; SCHEDULE", "SET NULL", "Deleting an instructor leaves their subjects 'Not assigned' for an admin to reassign."),
     ("CLASS_SESSION &amp; ATTENDANCE", "RESTRICT", "A session with attendance cannot be deleted.")]
 
 CHECKS = [
@@ -148,6 +156,10 @@ CHECKS = [
     ("schedule", "ck_schedule_day", "day IN ('Monday',...,'Saturday')"),
     ("schedule", "ck_schedule_time", "end_time &gt; start_time"),
     ("class_session", "ck_session_status", "status IN ('open','closed'), DEFAULT 'open'"),
+    ("class_session", "ck_session_type", "session_type IN ('class','exam'), DEFAULT 'class'"),
+    ("class_session", "ck_session_exam_label", "an exam has a name"),
+    ("class_session", "ck_session_exam_only", "exam name, time and room are set only on an exam"),
+    ("class_session", "ck_session_exam_time", "exam_end &gt; exam_start"),
     ("attendance", "ck_attendance_status", "status IN ('Present','Late','Absent')"),
     ("attendance", "ck_attendance_out_after_in", "time_out &gt;= time_in"),
     ("attendance", "ck_attendance_absent_no_time", "an Absent row has no time_in"),
@@ -157,15 +169,19 @@ CHECKS = [
 TXN_MAP = [
     ("User Authentication", "SELECT app_user by username; password_verify()", "api/auth/login.php"),
     ("Student Registration + Enrollment", "INSERT student; INSERT student_schedule (n); INSERT audit_log", "txn_register_student"),
-    ("Schedule Setup", "INSERT / UPDATE / DELETE schedule", "api/schedules/save.php, delete.php"),
-    ("Student Enrollment (class list)", "DELETE + INSERT student_schedule in one transaction", "api/schedules/enroll.php"),
-    ("Class Session Start", "SELECT checks; INSERT class_session; INSERT audit_log", "sp_start_session"),
+    ("Schedule / Subject Setup", "Time-clash check; INSERT / UPDATE / DELETE schedule; INSERT audit_log. Admins: any subject; instructors add their own subjects and change only those",
+     "api/schedules/save.php, delete.php (fn_can_manage_schedule)"),
+    ("Student Enrollment (class list)", "Class list: DELETE + INSERT student_schedule in one transaction. Bulk add (many students at once): INSERT ... ON CONFLICT DO NOTHING",
+     "api/schedules/enroll.php (mode replace / add)"),
+    ("Class Session Start (class or exam)", "SELECT checks; INSERT class_session (exam: name, own time and room); INSERT audit_log", "sp_start_session"),
     ("RFID / ID Barcode Attendance Recording", "SELECT student (by card UID or by ID number), session; INSERT attendance; INSERT audit_log", "sp_process_rfid_tap -&gt; txn_record_time_in"),
     ("Attendance Status Detection", "BEFORE INSERT/UPDATE trigger calls fn_is_late", "trg_attendance_before_insert / _update"),
     ("Class Session Close", "INSERT Absent rows; UPDATE time_out; UPDATE class_session; INSERT audit_log", "txn_close_session"),
     ("View Attendance Records / Report", "SELECT ... fn_minutes_late; CALL sp_attendance_report + FETCH", "attendance/list.php, reports/attendance.php"),
     ("Session Ownership Check", "SELECT fn_can_manage_session(user, session) before reading or changing a session's attendance",
-     "attendance/list.php, attendance/update.php, sessions/list.php, txn_close_session")]
+     "attendance/list.php, attendance/update.php, sessions/list.php, txn_close_session"),
+    ("Subject Ownership Check", "SELECT fn_can_manage_schedule(user, schedule) before changing a subject or its class list",
+     "schedules/list.php, save.php, delete.php, enroll.php")]
 
 # (name, type, file, business rule, where used in the system, [(figure, caption)])
 OBJECTS = [
@@ -187,8 +203,8 @@ OBJECTS = [
       ("txn3_rollback", "Closing a session that is already closed: ROLLBACK"),
       ("txn3_after", "Attendance of the closed session: absentees added by the transaction")]),
     ("sp_start_session", "Stored procedure", "objects/procedures/sp_start_session.sql",
-     "Only one session per class per day; the class must have enrolled students.",
-     "Instructor &gt; Sessions &gt; Start Session (api/sessions/start.php).",
+     "Only one session per class per day; the class must have enrolled students. On an exam day the session is an exam: it needs a name (e.g. Midterm exam) and may have its own time and room, which late detection (fn_is_late), auto time-out (txn_close_session) and the kiosk then use.",
+     "Instructor &gt; Sessions &gt; Start Session, with the Exam day option (api/sessions/start.php).",
      [("sp1_start", "Start Session: new open session created by sp_start_session")]),
     ("sp_process_rfid_tap", "Stored procedure (calls txn_record_time_in)", "objects/procedures/sp_process_rfid_tap.sql",
      "Identifies the student by card UID (method RFID) or by the ID number scanned from the ID card barcode (method BARCODE; the kiosk always says which, because an 8-digit ID is also a valid UID), finds the open class, records time-in (via the transaction) or time-out, rejects unknown cards/IDs and double taps.",
@@ -256,7 +272,15 @@ TESTS = [
     ("T29", "Kiosk: Scan your school ID, enrolled student", "ID barcode, open class", "Time-in recorded, marked 'ID scan' (time_in_method BARCODE)", "Pass"),
     ("T30", "Kiosk: card mode receives an ID number", "student ID sent as a card UID", "'Card not registered': never matched to the student", "Pass"),
     ("T31", "Kiosk: ID scan of an unknown ID", "unregistered number", "'ID not registered', logged UNKNOWN_ID", "Pass"),
-    ("T32", "Correct a student's ID number", "UPDATE student_id", "Enrollments and attendance follow the new ID (no orphan rows)", "Pass")]
+    ("T32", "Correct a student's ID number", "UPDATE student_id", "Enrollments and attendance follow the new ID (no orphan rows)", "Pass"),
+    ("T33", "Admin adds several students to a class at once", "Students: tick 3, Add to class", "3 added; students already enrolled are kept and counted", "Pass"),
+    ("T34", "Instructor adds a subject they handle", "My Subjects &gt; Add subject", "Saved with instructor_id = the instructor, logged ADDED", "Pass"),
+    ("T35", "Instructor changes another instructor's subject", "edit / delete / enroll", "403 'handled by another instructor'", "Pass"),
+    ("T36", "Subject at a time the instructor or room is already taken", "same day, overlapping time", "409 time clash", "Pass"),
+    ("T37", "Instructor closes attendance from the Attendance page", "Close attendance", "COMMIT: non-tappers Absent, session closed", "Pass"),
+    ("T38", "Start an exam with its own time and room", "Exam day, Midterm exam, 13:00-15:00, Gym", "Exam session; kiosk shows the exam; late counted from 13:00", "Pass"),
+    ("T39", "Exam time or room without an exam name", "room only", "Refused by sp_start_session", "Pass"),
+    ("T40", "Close an exam with a student who forgot to tap out", "exam end 23:58", "time_out = exam end, not class end", "Pass")]
 
 SCREENS = [
     ("ui_login", "Login screen"), ("ui_admin_dashboard", "Admin dashboard"),
@@ -335,6 +359,13 @@ PostgreSQL hosted on Supabase; the connection uses the Supabase session pooler o
 (attendance/list.php and attendance/update.php return 403 for someone else's class, 404 for an unknown one) and when
 listing sessions (sessions/list.php). The rule is written once here, so every screen applies the same check.</p>
 <p><b>Code:</b></p>""" + sql_file("objects/functions/fn_can_manage_session.sql"))
+    parts.append("""<h2>Helper function (not one of the 12 objects): fn_can_manage_schedule</h2>
+<p><b>Business rule:</b> A subject (schedule) and its class list are managed by the instructor who handles it
+(<code>schedule.instructor_id</code>: the instructor who added it, or the one an admin assigned) or by any admin.
+Starting a class session is not limited by it: any instructor may start any class, for example as a substitute.</p>
+<p><b>Where it runs:</b> schedules/list.php (which subjects show Edit / Students buttons), and before saving, deleting or
+enrolling students (schedules/save.php, delete.php and enroll.php return 403 for another instructor's subject).</p>
+<p><b>Code:</b></p>""" + sql_file("objects/functions/fn_can_manage_schedule.sql"))
 
     parts.append("<h1>VII. Test Cases</h1>" + table(["ID", "Test", "Input", "Expected result", "Result"], TESTS))
     parts.append("""<h1>VIII. Installation and Setup</h1>

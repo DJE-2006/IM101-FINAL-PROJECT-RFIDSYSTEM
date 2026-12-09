@@ -72,7 +72,11 @@ computed by hand. There is no central database, which makes history and reports 
 <tr><td>FR5</td><td>Store attendance data</td><td>PostgreSQL on Supabase</td><td>Done</td></tr>
 <tr><td>FR6</td><td>Display attendance status</td><td>Kiosk result, Sessions &gt; Attendance screen</td><td>Done</td></tr>
 <tr><td>FR7</td><td>Generate reports</td><td>Reports screen (sp_attendance_report, printable)</td><td>Done</td></tr>
-<tr><td>FR8</td><td>Allow admin to manage users</td><td>Admin &gt; Users (add, edit, delete)</td><td>Done</td></tr></table>
+<tr><td>FR8</td><td>Allow admin to manage users</td><td>Admin &gt; Users (add, edit, delete)</td><td>Done</td></tr>
+<tr><td>FR9</td><td>Let the admin enroll many students in a class at once</td><td>Admin &gt; Students: tick students, "Add to class"; Schedules &gt; Students: "Select all shown" (api/schedules/enroll.php)</td><td>Done</td></tr>
+<tr><td>FR10</td><td>Let the instructor close attendance when done</td><td>Attendance screen "Close attendance" and Sessions &gt; Close (txn_close_session)</td><td>Done</td></tr>
+<tr><td>FR11</td><td>Let instructors add the subjects they handle</td><td>Instructor &gt; My Subjects (fn_can_manage_schedule: only their own subjects)</td><td>Done</td></tr>
+<tr><td>FR12</td><td>Support exam days</td><td>Sessions &gt; Start, "Exam day": exam name, own time and room; late and time-out follow the exam time</td><td>Done</td></tr></table>
 <h3>B. Non-Functional Requirements</h3>
 <ul><li><b>Performance:</b> a tap is processed by one stored procedure call; measured well under 2 seconds.</li>
 <li><b>Security:</b> session login, role checks on every endpoint, bcrypt hashing, parameterized queries.</li>
