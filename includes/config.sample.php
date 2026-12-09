@@ -15,4 +15,7 @@ define('DB_SSLMODE', getenv('DB_SSLMODE') ?: 'require');   // 'disable' for a lo
 // Until KIOSK_SECRET is set, the kiosk cannot be activated and taps are refused.
 define('KIOSK_SECRET', getenv('KIOSK_SECRET') ?: '');
 define('KIOSK_DEVICE_KEY', getenv('KIOSK_DEVICE_KEY') ?: '');   // the ESP32 sketch sends this
+// Kiosk accepts the ID card barcode (student ID) as well as RFID card taps.
+// false = RFID cards only. Barcode check-ins are marked "ID scan" on the attendance page.
+define('KIOSK_BARCODE_CHECKIN', filter_var(getenv('KIOSK_BARCODE_CHECKIN') ?: 'true', FILTER_VALIDATE_BOOLEAN));
 date_default_timezone_set('Asia/Manila');

@@ -11,10 +11,12 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF NEW.rfid_uid IS DISTINCT FROM OLD.rfid_uid THEN
+        -- NULL = no card: a card assigned later, or a lost card removed
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('student', 'RFID_CHANGED',
                 format('Student %s (%s): card %s replaced by %s',
-                       NEW.student_id, NEW.student_name, OLD.rfid_uid, NEW.rfid_uid));
+                       NEW.student_id, NEW.student_name,
+                       coalesce(OLD.rfid_uid, '(none)'), coalesce(NEW.rfid_uid, '(none)')));
     END IF;
 
     IF NEW.student_name IS DISTINCT FROM OLD.student_name THEN

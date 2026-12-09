@@ -20,7 +20,12 @@
       App.fillTable('body', rows, [
         function (a) { return '<td>' + App.esc(a.student_id) + '</td>'; },
         function (a) { return '<td>' + App.esc(a.student_name) + '</td>'; },
-        function (a) { return '<td>' + App.esc(App.fmtTime(a.time_in)) + '</td>'; },
+        function (a) {
+          // Barcode check-ins are flagged: a printed ID is easier to lend than an RFID card.
+          var scan = a.time_in_method === 'BARCODE'
+            ? ' <span class="tag Barcode" title="Checked in by scanning the ID card barcode, not an RFID card">ID scan</span>' : '';
+          return '<td>' + App.esc(App.fmtTime(a.time_in)) + scan + '</td>';
+        },
         function (a) { return '<td>' + App.esc(App.fmtTime(a.time_out)) + '</td>'; },
         function (a) { return '<td class="num">' + App.esc(a.minutes_late ? a.minutes_late : (a.time_in ? 0 : '')) + '</td>'; },
         function (a) { return '<td>' + App.tag(a.status) + '</td>'; },

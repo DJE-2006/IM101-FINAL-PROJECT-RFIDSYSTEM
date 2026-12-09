@@ -1,9 +1,9 @@
-/* Kiosk: sends each card UID to api/attendance/tap.php (sp_process_rfid_tap). */
+/* Kiosk: sends each card UID (or scanned ID number) to api/attendance/tap.php (sp_process_rfid_tap). */
 (function () {
   'use strict';
   var input = document.getElementById('uid');
   var result = document.getElementById('result');
-  var recent = [], busy = false, resetTimer = null, lastUid = '', lastAt = 0;
+  var recent = [], busy = false, resetTimer = null, lastKey = '', lastAt = 0;
   var sessSel = document.getElementById('kioskSession');
   var STORE = 'kioskSessionId';
   var TOKEN_STORE = 'kioskToken';
@@ -58,8 +58,43 @@
   var FAIL_TITLE = {
     UNKNOWN: 'Card not registered', NO_SESSION: 'No open class', DUPLICATE: 'Already tapped',
     DONE: 'Already timed out', ABSENT: 'Marked absent', ERROR: 'Tap not recorded',
-    KIOSK_LOCKED: 'Kiosk not activated'
+    KIOSK_LOCKED: 'Kiosk not activated', BARCODE_OFF: 'ID scan turned off'
   };
+
+  // ---- Check-in method: RFID card (default) or one scan of the school ID barcode.
+  // The student presses the button first, because a scanned 8-digit ID number is also a
+  // valid card UID: the kiosk must be told which one is coming, never guess. After one
+  // scan, or 20 s without one, the kiosk goes back to card mode so the next student's
+  // card tap is not read as an ID number.
+  var modeBtn = document.getElementById('modeBtn');
+  var tapBox = document.querySelector('.tap-box');
+  var mode = 'RFID', modeTimer = null, MODE_TIMEOUT = 20000;
+  var TEXT = {
+    RFID: { prompt: 'Tap your RFID card', placeholder: 'Waiting for card...', label: 'RFID card UID',
+            hint: 'First tap records time in. The next tap records time out. If no reader is attached, type the UID and press Enter.' },
+    BARCODE: { prompt: 'Scan the barcode on your school ID', placeholder: 'Waiting for ID barcode...', label: 'Student ID number',
+               hint: 'Hold the barcode under the scanner, or type your ID number and press Enter. Check-ins by ID are marked for your instructor.' }
+  };
+
+  function setMode(m) {
+    mode = m;
+    clearTimeout(modeTimer);
+    var t = TEXT[m];
+    document.getElementById('prompt').textContent = t.prompt;
+    document.getElementById('uidLabel').textContent = t.label;
+    document.getElementById('tapHint').textContent = t.hint;
+    input.placeholder = t.placeholder;
+    input.setAttribute('inputmode', m === 'BARCODE' ? 'numeric' : 'text');
+    tapBox.classList.toggle('scan-id', m === 'BARCODE');
+    if (modeBtn) {
+      modeBtn.setAttribute('aria-pressed', m === 'BARCODE' ? 'true' : 'false');
+      modeBtn.textContent = m === 'BARCODE' ? 'Cancel: I will tap my RFID card' : 'No card? Scan your school ID';
+    }
+    if (m === 'BARCODE') modeTimer = setTimeout(function () { setMode('RFID'); }, MODE_TIMEOUT);
+    input.value = '';
+    input.focus();
+  }
+  if (modeBtn) modeBtn.addEventListener('click', function () { setMode(mode === 'BARCODE' ? 'RFID' : 'BARCODE'); });
 
   // Kiosk token (see includes/kiosk.php). The tap endpoint only accepts taps from a
   // browser that a logged-in staff member activated today, so a student's phone
@@ -113,10 +148,12 @@
     if (!busy && queue.length) tap(queue.shift());
   }
 
-  function tap(uid) {
+  // item = { method: 'RFID' | 'BARCODE', value: card UID or student ID, key: for duplicate checks }
+  function tap(item) {
     busy = true;
     var settled = false;
-    var body = { rfid_uid: uid };
+    var byId = item.method === 'BARCODE';
+    var body = byId ? { method: 'BARCODE', student_id: item.value } : { rfid_uid: item.value };
     if (sessSel.value) body.session_id = parseInt(sessSel.value, 10);
     var tok = getToken();
     if (tok) body.kiosk_token = tok.token;
@@ -127,7 +164,7 @@
       clearTimeout(watchdog);
       busy = false;
       // A tap that failed may be retried right away (skip the 3 s bounce filter).
-      if (!res.ok && uid === lastUid) lastUid = '';
+      if (!res.ok && item.key === lastKey) lastKey = '';
       handle(res);
       next();
     }
@@ -143,14 +180,16 @@
         var status = App.cap(d.status);
         var detail = (out ? 'Time out ' : 'Time in ') + (d.time || '') + (out ? '' : ' - ' + status +
           (status === 'Late' && d.minutes_late ? ' (' + d.minutes_late + ' min late)' : ''));
-        show(out ? 'out' : status, d.student || 'Student', detail, (d.subject || '') + (d.message ? ' | ' + d.message : ''));
-        addRecent(d.student || uid, out ? 'Time out' : status);
+        show(out ? 'out' : status, d.student || 'Student', detail,
+          (d.subject || '') + (d.message ? ' | ' + d.message : '') + (byId ? ' | by school ID' : ''));
+        addRecent(d.student || item.value, (out ? 'Time out' : status) + (byId ? ' (ID scan)' : ''));
         beep(true);
       } else {
+        var action = String(d.action || '').toUpperCase();
         var title = /^ROLLBACK/i.test(res.message || '') ? 'Tap rolled back' :
-          (FAIL_TITLE[String(d.action || '').toUpperCase()] || 'Tap not recorded');
-        show('error', title, res.message || 'Please see your instructor.', 'Card UID ' + uid);
-        addRecent(d.student || uid, title);
+          (byId && action === 'UNKNOWN' ? 'ID not registered' : (FAIL_TITLE[action] || 'Tap not recorded'));
+        show('error', title, res.message || 'Please see your instructor.', (byId ? 'Student ID ' : 'Card UID ') + item.value);
+        addRecent(d.student || item.value, title);
         beep(false);
         if (String(d.action || '').toUpperCase() === 'KIOSK_LOCKED') {
           // Token missing, expired or no longer valid: drop it and try to re-activate.
@@ -163,20 +202,32 @@
 
   document.getElementById('tapForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var uid = input.value.trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+    var raw = input.value.trim();
     input.value = '';
-    if (!uid) return;
-    if (uid.length < 4) { show('error', 'Card not read', 'Please tap the card again.'); return; }
-    // Ignore the same card read twice within 3 seconds (reader bounce),
-    // or a card that is already waiting in the queue.
+    var item;
+    if (mode === 'BARCODE') {
+      // Scanners may add start/stop characters (e.g. *59841389*): keep the digits.
+      var id = raw.replace(/\D/g, '');
+      if (!raw) return;
+      setMode('RFID');   // one scan per button press
+      if (!/^[0-9]{1,9}$/.test(id)) { show('error', 'Not an ID number', 'Scan the barcode on the front of your school ID.'); beep(false); return; }
+      item = { method: 'BARCODE', value: id, key: 'ID:' + id };
+    } else {
+      var uid = raw.toUpperCase().replace(/[^0-9A-F]/g, '');
+      if (!uid) return;
+      if (uid.length < 4) { show('error', 'Card not read', 'Please tap the card again.'); return; }
+      item = { method: 'RFID', value: uid, key: 'UID:' + uid };
+    }
+    // Ignore the same card/ID read twice within 3 seconds (reader bounce),
+    // or one that is already waiting in the queue.
     var now = Date.now();
-    if (uid === lastUid && now - lastAt < 3000) return;
-    if (queue.indexOf(uid) >= 0) return;
-    lastUid = uid; lastAt = now;
-    queue.push(uid);
+    if (item.key === lastKey && now - lastAt < 3000) return;
+    if (queue.some(function (q) { return q.key === item.key; })) return;
+    lastKey = item.key; lastAt = now;
+    queue.push(item);
     if (busy) {
       // Tell the student their tap was read, instead of silently waiting.
-      show('idle', 'Please wait', 'Card read. Recording the previous tap first' +
+      show('idle', 'Please wait', (item.method === 'BARCODE' ? 'ID read' : 'Card read') + '. Recording the previous tap first' +
         (queue.length > 1 ? ' (' + queue.length + ' waiting).' : '.'));
     }
     next();

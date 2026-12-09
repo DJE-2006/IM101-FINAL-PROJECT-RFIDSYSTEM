@@ -10,7 +10,7 @@ COVER = """
     <tr><th>Class &amp; Section</th><td>IM101 / BSIT 2A</td></tr>
     <tr><th>Group Name</th><td>PRX Solid</td></tr>
     <tr><th>Group Members</th><td>
-      Dhruv Jae E. Guboc - 598452517 - <b>Team Leader</b><br>
+      Dhruv Jae E. Guboc - 59842517 - <b>Team Leader</b><br>
       Joshua Ralph D. Tamparong - 59841389<br>
       Paulo Gabriel O. Limit - 59838395<br>
       Cesar John Loyd E. Cuito - 59838652</td></tr>
@@ -65,8 +65,8 @@ computed by hand. There is no central database, which makes history and reports 
 <h2>1.4 User Requirements</h2>
 <h3>A. Functional Requirements (status in the built system)</h3>
 <table class="grid"><tr><th>#</th><th>The system shall...</th><th>Implemented in</th><th>Status</th></tr>
-<tr><td>FR1</td><td>Allow student registration with RFID</td><td>Admin &gt; Students (txn_register_student)</td><td>Done</td></tr>
-<tr><td>FR2</td><td>Read RFID card and identify user</td><td>Kiosk (sp_process_rfid_tap)</td><td>Done</td></tr>
+<tr><td>FR1</td><td>Allow student registration with RFID</td><td>Admin &gt; Students (txn_register_student); the student ID can be scanned from the ID card barcode; the card is optional (added later on Edit)</td><td>Done</td></tr>
+<tr><td>FR2</td><td>Read RFID card and identify user</td><td>Kiosk (sp_process_rfid_tap); students without a card press "Scan your school ID" and scan the ID barcode (marked "ID scan" for the instructor; can be turned off with KIOSK_BARCODE_CHECKIN)</td><td>Done</td></tr>
 <tr><td>FR3</td><td>Record time-in and time-out</td><td>Kiosk: 1st tap time-in, next tap time-out</td><td>Done</td></tr>
 <tr><td>FR4</td><td>Detect late attendance</td><td>trg_attendance_before_insert + fn_is_late (15-minute grace)</td><td>Done</td></tr>
 <tr><td>FR5</td><td>Store attendance data</td><td>PostgreSQL on Supabase</td><td>Done</td></tr>
@@ -97,7 +97,9 @@ Security (login, roles, audit log).</p>
 <h2>2.2 Capabilities and Limitations</h2>
 <p><b>Capabilities:</b> RFID tap attendance; automatic Present/Late/Absent; real-time logging; reports with attendance rate
 and at-risk flag; audit trail of card changes and unknown cards; centralized cloud database.</p>
-<p><b>Limitations:</b> requires RFID cards and a reader; needs internet to reach Supabase; one card per student.</p>
+<p><b>Limitations:</b> requires an RFID reader (and a USB barcode scanner for ID check-in); needs internet to reach Supabase;
+one card per student. The ID barcode is printed, so it is easier to lend than a card: barcode check-ins are marked "ID scan"
+on the attendance page and the option can be switched off.</p>
 <h2>2.3 Hardware and Software Specification</h2>
 <table class="grid"><tr><th>Hardware</th><th>Use</th></tr>
 <tr><td>USB RFID reader (125 kHz/13.56 MHz, keyboard mode)</td><td>Kiosk input (types UID + Enter)</td></tr>

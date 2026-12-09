@@ -38,13 +38,15 @@ CREATE TABLE app_user (
 -- STUDENT
 -- ---------------------------------------------------------------------
 CREATE TABLE student (
-    student_id    INTEGER       PRIMARY KEY,               -- HCDC ID number
+    student_id    INTEGER       PRIMARY KEY,               -- HCDC ID number (= the ID card barcode)
     student_name  VARCHAR(100)  NOT NULL,
-    rfid_uid      VARCHAR(50)   NOT NULL,
+    rfid_uid      VARCHAR(50),                             -- NULL = no RFID card yet (checks in with the ID barcode)
     created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
     CONSTRAINT ck_student_id_positive CHECK (student_id > 0),
-    CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),
-    CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$')
+    CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),   -- many NULLs allowed, each card only once
+    CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$'),
+    -- an ID barcode scanned into the card field by mistake would look like a valid UID
+    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text)
 );
 
 -- ---------------------------------------------------------------------
@@ -102,7 +104,10 @@ CREATE TABLE attendance (
     time_in        TIME,
     time_out       TIME,
     status         VARCHAR(20)  NOT NULL DEFAULT 'Present',
+    time_in_method VARCHAR(10),                             -- RFID card or ID barcode; NULL when absent
     CONSTRAINT ck_attendance_status         CHECK (status IN ('Present', 'Late', 'Absent')),
+    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE')),
+    CONSTRAINT ck_attendance_method_time    CHECK ((time_in IS NULL) = (time_in_method IS NULL)),
     CONSTRAINT ck_attendance_out_after_in   CHECK (time_out IS NULL OR time_in IS NULL OR time_out >= time_in),
     CONSTRAINT ck_attendance_absent_no_time CHECK (status <> 'Absent' OR time_in IS NULL),
     CONSTRAINT uq_attendance_student_session UNIQUE (student_id, session_id),
@@ -285,6 +290,8 @@ $$;
 --   3. attendance.date is copied from the session date (cannot be faked).
 --   4. Status is set automatically: no time_in -> Absent,
 --      otherwise fn_is_late() decides Late or Present.
+--   5. time_in_method: NULL when absent, otherwise RFID unless the
+--      kiosk said the student scanned the ID barcode.
 -- Fires from: txn_record_time_in (kiosk tap) and txn_close_session.
 -- =====================================================================
 CREATE OR REPLACE FUNCTION trg_fn_attendance_before_insert()
@@ -318,12 +325,16 @@ BEGIN
     NEW.date := v_date;
 
     IF NEW.time_in IS NULL THEN
-        NEW.status   := 'Absent';
-        NEW.time_out := NULL;
-    ELSIF fn_is_late(NEW.session_id, NEW.time_in) THEN
-        NEW.status := 'Late';
+        NEW.status         := 'Absent';
+        NEW.time_out       := NULL;
+        NEW.time_in_method := NULL;
     ELSE
-        NEW.status := 'Present';
+        NEW.time_in_method := coalesce(NEW.time_in_method, 'RFID');
+        IF fn_is_late(NEW.session_id, NEW.time_in) THEN
+            NEW.status := 'Late';
+        ELSE
+            NEW.status := 'Present';
+        END IF;
     END IF;
 
     RETURN NEW;
@@ -341,11 +352,17 @@ EXECUTE FUNCTION trg_fn_attendance_before_insert();
 -- TRIGGER 2: trg_attendance_before_update  (BEFORE UPDATE ON attendance)
 -- Business rules when attendance is changed (time-out tap or an
 -- instructor correcting a record):
---   1. The attendance date and session can never be changed.
+--   1. The attendance date and session can never be changed, and a
+--      record cannot be moved to another student. Exception: when a
+--      student's ID number is corrected (student.student_id updated,
+--      ON UPDATE CASCADE) the old ID no longer exists, so the record
+--      follows the student instead of pointing at a deleted ID.
 --   2. A recorded time-out cannot be overwritten by another tap.
 --   3. Time-out cannot be earlier than time-in.
 --   4. Marking a record Absent clears its times; changing time_in
 --      re-computes Present/Late with fn_is_late().
+--   5. How the student checked in (time_in_method) cannot be edited;
+--      it is cleared when the record is marked Absent.
 -- Fires from: sp_process_rfid_tap (2nd tap = time-out),
 --             txn_close_session (auto time-out) and
 --             api/attendance/update.php (instructor correction).
@@ -357,12 +374,17 @@ AS $$
 BEGIN
     NEW.date       := OLD.date;
     NEW.session_id := OLD.session_id;
-    NEW.student_id := OLD.student_id;
+    IF NEW.student_id IS DISTINCT FROM OLD.student_id
+       AND EXISTS (SELECT 1 FROM student WHERE student_id = OLD.student_id) THEN
+        NEW.student_id := OLD.student_id;   -- moving a record to another student: refused
+    END IF;
+    NEW.time_in_method := OLD.time_in_method;
 
     -- instructor marks the student absent
     IF NEW.status = 'Absent' THEN
-        NEW.time_in  := NULL;
-        NEW.time_out := NULL;
+        NEW.time_in        := NULL;
+        NEW.time_out       := NULL;
+        NEW.time_in_method := NULL;
         RETURN NEW;
     END IF;
 
@@ -406,10 +428,12 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF NEW.rfid_uid IS DISTINCT FROM OLD.rfid_uid THEN
+        -- NULL = no card: a card assigned later, or a lost card removed
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('student', 'RFID_CHANGED',
                 format('Student %s (%s): card %s replaced by %s',
-                       NEW.student_id, NEW.student_name, OLD.rfid_uid, NEW.rfid_uid));
+                       NEW.student_id, NEW.student_name,
+                       coalesce(OLD.rfid_uid, '(none)'), coalesce(NEW.rfid_uid, '(none)')));
     END IF;
 
     IF NEW.student_name IS DISTINCT FROM OLD.student_name THEN
@@ -534,13 +558,19 @@ $$;
 --   2. INSERT an audit_log row for the tap
 -- If the student is not enrolled or the session is closed, the trigger
 -- raises an error and BOTH inserts are rolled back.
--- Called from: sp_process_rfid_tap (kiosk tap).
+-- p_method: 'RFID' (card tap) or 'BARCODE' (ID card barcode scan); it is
+-- stored in attendance.time_in_method so instructors can see who did not
+-- use a card.
+-- Called from: sp_process_rfid_tap (kiosk tap / ID scan).
 -- Demo rollback (SQL editor):
---   CALL txn_record_time_in(<student not in class>, <session>, NULL);
+--   CALL txn_record_time_in(<student not in class>, <session>, 'RFID', NULL);
 -- =====================================================================
+DROP PROCEDURE IF EXISTS txn_record_time_in(INTEGER, INTEGER, TEXT);   -- old signature (before p_method)
+
 CREATE OR REPLACE PROCEDURE txn_record_time_in(
     p_student_id   INTEGER,
     p_session_id   INTEGER,
+    p_method       VARCHAR DEFAULT 'RFID',
     INOUT p_result TEXT DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
@@ -548,16 +578,18 @@ DECLARE
     v_error   TEXT;
     v_status  VARCHAR(20);
     v_time_in TIME;
+    v_method  VARCHAR(10) := upper(coalesce(p_method, 'RFID'));
 BEGIN
     BEGIN
-        INSERT INTO attendance (student_id, session_id, time_in)
-        VALUES (p_student_id, p_session_id, LOCALTIME(0))
+        INSERT INTO attendance (student_id, session_id, time_in, time_in_method)
+        VALUES (p_student_id, p_session_id, LOCALTIME(0), v_method)
         RETURNING status, time_in INTO v_status, v_time_in;
 
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('attendance', 'TIME_IN',
-                format('Student %s timed in at %s for session %s (%s)',
-                       p_student_id, v_time_in, p_session_id, v_status));
+                format('Student %s timed in at %s for session %s (%s, %s)',
+                       p_student_id, v_time_in, p_session_id, v_status,
+                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode' ELSE 'RFID card' END));
     EXCEPTION
         WHEN unique_violation THEN
             v_error := 'Student already has attendance for this session';
@@ -580,11 +612,13 @@ $$;
 -- TRANSACTION 1: txn_register_student
 -- CC105 Transaction Map: STUDENT REGISTRATION + STUDENT ENROLLMENT.
 -- All or nothing:
---   1. INSERT the student with the RFID card UID
+--   1. INSERT the student with the RFID card UID (optional: NULL or ''
+--      = no card yet; the student checks in by scanning the ID barcode)
 --   2. INSERT one student_schedule row per selected class
 --   3. INSERT an audit_log row
--- If ANY step fails (duplicate ID/card, bad card format, a class that
--- does not exist) everything is rolled back: no half-registered student.
+-- If ANY step fails (duplicate ID/card, bad card format, a card UID equal
+-- to the student ID, a class that does not exist) everything is rolled
+-- back: no half-registered student.
 -- Called from: api/students/create.php ("Register Student" form).
 -- Demo rollback: register a new student using a card UID that is
 --                already assigned -> ROLLBACK, student is not created.
@@ -599,13 +633,15 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_error       TEXT;
+    v_constraint  TEXT;
     v_schedule_id INTEGER;
     v_enrolled    INTEGER := 0;
+    v_uid         VARCHAR(50) := nullif(upper(trim(p_rfid_uid)), '');
 BEGIN
     -- START TRANSACTION (the CALL opens it; the block below is atomic)
     BEGIN
         INSERT INTO student (student_id, student_name, rfid_uid)
-        VALUES (p_student_id, trim(p_student_name), upper(trim(p_rfid_uid)));
+        VALUES (p_student_id, trim(p_student_name), v_uid);
 
         IF p_schedule_ids IS NOT NULL THEN
             FOREACH v_schedule_id IN ARRAY p_schedule_ids LOOP
@@ -617,17 +653,26 @@ BEGIN
 
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('student', 'REGISTERED',
-                format('Student %s (%s) registered with card %s, enrolled in %s class(es)',
-                       p_student_id, trim(p_student_name), upper(trim(p_rfid_uid)), v_enrolled));
+                format('Student %s (%s) registered %s, enrolled in %s class(es)',
+                       p_student_id, trim(p_student_name),
+                       CASE WHEN v_uid IS NULL THEN 'without a card (ID barcode only)'
+                            ELSE 'with card ' || v_uid END,
+                       v_enrolled));
     EXCEPTION
         WHEN unique_violation THEN
             v_error := 'Student ID or RFID card is already registered';
         WHEN foreign_key_violation THEN
             v_error := 'One of the selected classes does not exist';
         WHEN check_violation THEN
-            v_error := 'Invalid data (ID must be positive, card UID must be hex characters)';
+            GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+            v_error := CASE v_constraint
+                WHEN 'ck_student_rfid_not_id' THEN
+                    'The card UID is the same as the student ID: that is the ID barcode, not the RFID card'
+                WHEN 'ck_student_rfid_format' THEN 'Card UID must be 4-50 hex characters (0-9, A-F)'
+                WHEN 'ck_student_id_positive' THEN 'Student ID must be a positive number'
+                ELSE 'Invalid data (' || coalesce(v_constraint, 'check failed') || ')' END;
         WHEN not_null_violation THEN
-            v_error := 'Student ID, name and RFID card are required';
+            v_error := 'Student ID and name are required';
         WHEN OTHERS THEN
             v_error := SQLERRM;
     END;
@@ -700,11 +745,18 @@ $$;
 
 -- ---- objects/procedures/sp_process_rfid_tap.sql
 -- =====================================================================
--- PROCEDURE 2: sp_process_rfid_tap(rfid_uid, session_id) -> JSON result
+-- PROCEDURE 2: sp_process_rfid_tap(credential, session_id, method) -> JSON
 -- CC105 FR: "Read RFID card and identify user", "Record time-in and
 -- time-out". This is the kiosk entry point. It CALLS the transaction
 -- txn_record_time_in.
---   * unknown card            -> logged in audit_log, rejected
+--   * p_method 'RFID'    (default): p_credential is a card UID,
+--                                    looked up in student.rfid_uid
+--   * p_method 'BARCODE':           p_credential is the student ID number
+--                                    scanned from the ID card barcode,
+--                                    looked up in student.student_id
+--     The caller always says which one it sent. An 8-digit ID number is
+--     also a valid hex UID, so the value alone cannot tell them apart.
+--   * unknown card / ID       -> logged in audit_log, rejected
 --   * kiosk bound to a room session (p_session_id given): that session is
 --     used, so a student tapping into a class they are not enrolled in
 --     makes txn_record_time_in ROLL BACK (anti-proxy rule)
@@ -714,15 +766,21 @@ $$;
 --   * later tap               -> time_out recorded
 --   * after time-out          -> attendance already complete
 -- Called from: api/attendance/tap.php (kiosk screen / ESP32 reader).
+-- Demo (SQL editor): CALL sp_process_rfid_tap('59841389', NULL, 'BARCODE', NULL);
 -- =====================================================================
+DROP PROCEDURE IF EXISTS sp_process_rfid_tap(VARCHAR, INTEGER, JSON);   -- old signature (before p_method)
+
 CREATE OR REPLACE PROCEDURE sp_process_rfid_tap(
-    p_rfid_uid     VARCHAR,
+    p_credential   VARCHAR,
     p_session_id   INTEGER DEFAULT NULL,
+    p_method       VARCHAR DEFAULT 'RFID',
     INOUT p_result JSON DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_uid        VARCHAR(50) := upper(regexp_replace(coalesce(p_rfid_uid, ''), '[^0-9A-Fa-f]', '', 'g'));
+    v_method     VARCHAR(10) := upper(coalesce(p_method, 'RFID'));
+    v_uid        VARCHAR(50) := upper(regexp_replace(coalesce(p_credential, ''), '[^0-9A-Fa-f]', '', 'g'));
+    v_digits     VARCHAR(50) := regexp_replace(coalesce(p_credential, ''), '[^0-9]', '', 'g');
     v_student_id INTEGER;
     v_name       VARCHAR(100);
     v_session_id INTEGER;
@@ -734,14 +792,33 @@ DECLARE
     v_status     VARCHAR(20);
     v_txn        TEXT;
 BEGIN
-    SELECT student_id, student_name INTO v_student_id, v_name
-      FROM student WHERE rfid_uid = v_uid;
+    IF v_method = 'BARCODE' THEN
+        -- ID card barcode = student ID number (at most 9 digits fit in INTEGER safely)
+        IF v_digits ~ '^[0-9]{1,9}$' THEN
+            SELECT student_id, student_name INTO v_student_id, v_name
+              FROM student WHERE student_id = v_digits::INTEGER;
+        END IF;
+        IF v_student_id IS NULL THEN
+            INSERT INTO audit_log (table_name, action, details)
+            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was scanned', left(v_digits, 20)));
+            p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
+                        'message', format('ID %s is not registered', left(v_digits, 20)));
+            RETURN;
+        END IF;
+    ELSIF v_method = 'RFID' THEN
+        SELECT student_id, student_name INTO v_student_id, v_name
+          FROM student WHERE rfid_uid = v_uid;
 
-    IF NOT FOUND THEN
-        INSERT INTO audit_log (table_name, action, details)
-        VALUES ('student', 'UNKNOWN_CARD', format('Unregistered card %s was tapped', v_uid));
-        p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
-                    'message', format('Card %s is not registered', v_uid));
+        IF NOT FOUND THEN
+            INSERT INTO audit_log (table_name, action, details)
+            VALUES ('student', 'UNKNOWN_CARD', format('Unregistered card %s was tapped', v_uid));
+            p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
+                        'message', format('Card %s is not registered', v_uid));
+            RETURN;
+        END IF;
+    ELSE
+        p_result := json_build_object('ok', false, 'action', 'ERROR',
+                    'message', 'Check-in method must be RFID or BARCODE');
         RETURN;
     END IF;
 
@@ -780,7 +857,7 @@ BEGIN
      WHERE student_id = v_student_id AND session_id = v_session_id;
 
     IF NOT FOUND THEN
-        CALL txn_record_time_in(v_student_id, v_session_id, v_txn);
+        CALL txn_record_time_in(v_student_id, v_session_id, v_method, v_txn);
         IF v_txn LIKE 'ROLLBACK%' THEN
             p_result := json_build_object('ok', false, 'action', 'ERROR', 'student', v_name,
                         'message', v_txn);
@@ -790,7 +867,7 @@ BEGIN
           FROM attendance WHERE student_id = v_student_id AND session_id = v_session_id;
         p_result := json_build_object('ok', true, 'action', 'TIME_IN', 'student', v_name,
                     'student_id', v_student_id, 'subject', v_subject, 'status', v_status,
-                    'time', to_char(v_time_in, 'HH12:MI AM'),
+                    'time', to_char(v_time_in, 'HH12:MI AM'), 'method', v_method,
                     'minutes_late', fn_minutes_late(v_start, v_time_in),
                     'message', format('Time-in recorded (%s)', v_status));
     ELSIF v_status = 'Absent' THEN
@@ -903,7 +980,7 @@ INSERT INTO app_user (username, password, role, instructor_name) VALUES
 ('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz');
 
 INSERT INTO student (student_id, student_name, rfid_uid) VALUES
-(598452517, 'Dhruv Jae E. Guboc',           'A1B2C3D4'),
+(59842517, 'Dhruv Jae E. Guboc',            'A1B2C3D4'),
 (59841389, 'Joshua Ralph D. Tamparong',    'B2C3D4E5'),
 (59838395, 'Paulo Gabriel O. Limit',       'C3D4E5F6'),
 (59838652, 'Cesar John Loyd E. Cuito',     'D4E5F6A7'),

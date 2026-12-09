@@ -17,7 +17,7 @@ INSERT INTO app_user (username, password, role, instructor_name) VALUES
 ('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz');
 
 INSERT INTO student (student_id, student_name, rfid_uid) VALUES
-(598452517, 'Dhruv Jae E. Guboc',           'A1B2C3D4'),
+(59842517, 'Dhruv Jae E. Guboc',            'A1B2C3D4'),
 (59841389, 'Joshua Ralph D. Tamparong',    'B2C3D4E5'),
 (59838395, 'Paulo Gabriel O. Limit',       'C3D4E5F6'),
 (59838652, 'Cesar John Loyd E. Cuito',     'D4E5F6A7'),

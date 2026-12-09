@@ -52,6 +52,13 @@ function kiosk_token_check(string $token): ?array
     return $data;
 }
 
+// ID barcode check-in at the kiosk (KIOSK_BARCODE_CHECKIN in config.php).
+// Off unless switched on: a printed barcode is easier to copy than an RFID card.
+function kiosk_barcode_enabled(): bool
+{
+    return defined('KIOSK_BARCODE_CHECKIN') && KIOSK_BARCODE_CHECKIN === true;
+}
+
 function kiosk_device_key_ok(string $key): bool
 {
     $want = kiosk_device_key();

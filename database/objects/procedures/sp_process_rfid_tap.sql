@@ -1,9 +1,16 @@
 -- =====================================================================
--- PROCEDURE 2: sp_process_rfid_tap(rfid_uid, session_id) -> JSON result
+-- PROCEDURE 2: sp_process_rfid_tap(credential, session_id, method) -> JSON
 -- CC105 FR: "Read RFID card and identify user", "Record time-in and
 -- time-out". This is the kiosk entry point. It CALLS the transaction
 -- txn_record_time_in.
---   * unknown card            -> logged in audit_log, rejected
+--   * p_method 'RFID'    (default): p_credential is a card UID,
+--                                    looked up in student.rfid_uid
+--   * p_method 'BARCODE':           p_credential is the student ID number
+--                                    scanned from the ID card barcode,
+--                                    looked up in student.student_id
+--     The caller always says which one it sent. An 8-digit ID number is
+--     also a valid hex UID, so the value alone cannot tell them apart.
+--   * unknown card / ID       -> logged in audit_log, rejected
 --   * kiosk bound to a room session (p_session_id given): that session is
 --     used, so a student tapping into a class they are not enrolled in
 --     makes txn_record_time_in ROLL BACK (anti-proxy rule)
@@ -13,15 +20,21 @@
 --   * later tap               -> time_out recorded
 --   * after time-out          -> attendance already complete
 -- Called from: api/attendance/tap.php (kiosk screen / ESP32 reader).
+-- Demo (SQL editor): CALL sp_process_rfid_tap('59841389', NULL, 'BARCODE', NULL);
 -- =====================================================================
+DROP PROCEDURE IF EXISTS sp_process_rfid_tap(VARCHAR, INTEGER, JSON);   -- old signature (before p_method)
+
 CREATE OR REPLACE PROCEDURE sp_process_rfid_tap(
-    p_rfid_uid     VARCHAR,
+    p_credential   VARCHAR,
     p_session_id   INTEGER DEFAULT NULL,
+    p_method       VARCHAR DEFAULT 'RFID',
     INOUT p_result JSON DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_uid        VARCHAR(50) := upper(regexp_replace(coalesce(p_rfid_uid, ''), '[^0-9A-Fa-f]', '', 'g'));
+    v_method     VARCHAR(10) := upper(coalesce(p_method, 'RFID'));
+    v_uid        VARCHAR(50) := upper(regexp_replace(coalesce(p_credential, ''), '[^0-9A-Fa-f]', '', 'g'));
+    v_digits     VARCHAR(50) := regexp_replace(coalesce(p_credential, ''), '[^0-9]', '', 'g');
     v_student_id INTEGER;
     v_name       VARCHAR(100);
     v_session_id INTEGER;
@@ -33,14 +46,33 @@ DECLARE
     v_status     VARCHAR(20);
     v_txn        TEXT;
 BEGIN
-    SELECT student_id, student_name INTO v_student_id, v_name
-      FROM student WHERE rfid_uid = v_uid;
+    IF v_method = 'BARCODE' THEN
+        -- ID card barcode = student ID number (at most 9 digits fit in INTEGER safely)
+        IF v_digits ~ '^[0-9]{1,9}$' THEN
+            SELECT student_id, student_name INTO v_student_id, v_name
+              FROM student WHERE student_id = v_digits::INTEGER;
+        END IF;
+        IF v_student_id IS NULL THEN
+            INSERT INTO audit_log (table_name, action, details)
+            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was scanned', left(v_digits, 20)));
+            p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
+                        'message', format('ID %s is not registered', left(v_digits, 20)));
+            RETURN;
+        END IF;
+    ELSIF v_method = 'RFID' THEN
+        SELECT student_id, student_name INTO v_student_id, v_name
+          FROM student WHERE rfid_uid = v_uid;
 
-    IF NOT FOUND THEN
-        INSERT INTO audit_log (table_name, action, details)
-        VALUES ('student', 'UNKNOWN_CARD', format('Unregistered card %s was tapped', v_uid));
-        p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
-                    'message', format('Card %s is not registered', v_uid));
+        IF NOT FOUND THEN
+            INSERT INTO audit_log (table_name, action, details)
+            VALUES ('student', 'UNKNOWN_CARD', format('Unregistered card %s was tapped', v_uid));
+            p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
+                        'message', format('Card %s is not registered', v_uid));
+            RETURN;
+        END IF;
+    ELSE
+        p_result := json_build_object('ok', false, 'action', 'ERROR',
+                    'message', 'Check-in method must be RFID or BARCODE');
         RETURN;
     END IF;
 
@@ -79,7 +111,7 @@ BEGIN
      WHERE student_id = v_student_id AND session_id = v_session_id;
 
     IF NOT FOUND THEN
-        CALL txn_record_time_in(v_student_id, v_session_id, v_txn);
+        CALL txn_record_time_in(v_student_id, v_session_id, v_method, v_txn);
         IF v_txn LIKE 'ROLLBACK%' THEN
             p_result := json_build_object('ok', false, 'action', 'ERROR', 'student', v_name,
                         'message', v_txn);
@@ -89,7 +121,7 @@ BEGIN
           FROM attendance WHERE student_id = v_student_id AND session_id = v_session_id;
         p_result := json_build_object('ok', true, 'action', 'TIME_IN', 'student', v_name,
                     'student_id', v_student_id, 'subject', v_subject, 'status', v_status,
-                    'time', to_char(v_time_in, 'HH12:MI AM'),
+                    'time', to_char(v_time_in, 'HH12:MI AM'), 'method', v_method,
                     'minutes_late', fn_minutes_late(v_start, v_time_in),
                     'message', format('Time-in recorded (%s)', v_status));
     ELSIF v_status = 'Absent' THEN

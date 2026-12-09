@@ -1,0 +1,16 @@
+# Apache (XAMPP): serve only the website. Everything else in this folder answers
+# "404 Not Found", as if it did not exist. Needs AllowOverride All (XAMPP's htdocs
+# default) and mod_alias. php -S (start.bat) ignores this file.
+#
+# Website (still served): public/  kiosk/  api/  docs/  slides/
+# Blocked:
+#   includes/     PHP helpers and config.php (database password, kiosk secret)
+#   database/     schema, seed data, migrations
+#   tests/  scripts/  hardware/  submission/
+#   .git/  and any other dot-file or dot-folder
+
+Options -Indexes
+
+RedirectMatch 404 (?i)/(includes|database|tests|scripts|hardware|submission)(/|$)
+RedirectMatch 404 /\.(?!well-known/)
+RedirectMatch 404 (?i)\.(sql|md|sh|bat|py|ino|bak|log|jsonl?|zip)$

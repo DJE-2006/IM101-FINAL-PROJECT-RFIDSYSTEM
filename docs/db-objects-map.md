@@ -1,10 +1,10 @@
 | Object | Type | Called from |
 |---|---|---|
-| txn_register_student | Transaction (procedure, COMMIT/ROLLBACK) | api/students/create.php |
-| txn_record_time_in | Transaction (procedure, COMMIT/ROLLBACK) | sp_process_rfid_tap <- api/attendance/tap.php |
+| txn_register_student | Transaction (procedure, COMMIT/ROLLBACK); card optional | api/students/create.php |
+| txn_record_time_in | Transaction (procedure, COMMIT/ROLLBACK); stores time_in_method | sp_process_rfid_tap <- api/attendance/tap.php |
 | txn_close_session | Transaction (procedure, COMMIT/ROLLBACK) | api/sessions/close.php |
 | sp_start_session | Procedure | api/sessions/start.php |
-| sp_process_rfid_tap | Procedure (CALLs txn_record_time_in) | api/attendance/tap.php |
+| sp_process_rfid_tap | Procedure (CALLs txn_record_time_in); method RFID (card UID) or BARCODE (ID number) | api/attendance/tap.php (kiosk card tap or "Scan your school ID", ESP32) |
 | sp_attendance_report | Procedure (refcursor) | api/reports/attendance.php |
 | trg_attendance_before_insert | Trigger BEFORE INSERT | every time-in and absent row |
 | trg_attendance_before_update | Trigger BEFORE UPDATE | time-out tap, close session, api/attendance/update.php |

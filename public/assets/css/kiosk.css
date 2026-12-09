@@ -15,6 +15,11 @@ body.kiosk { background: #eef1f5; }
 .kiosk-status.locked { color: var(--bad); border-color: #e3a8a2; background: #fdf0ee; }
 .tap-box input { font-size: 22px; text-align: center; max-width: 420px; font-family: Consolas, "Courier New", monospace; text-transform: uppercase; }
 .tap-box .hint { color: var(--muted); margin-top: 8px; font-size: 13px; }
+/* ID barcode mode: one scan, then back to card mode */
+.mode-switch { margin-top: 12px; }
+.mode-switch button { font-size: 15px; padding: 8px 16px; }
+.mode-switch button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.tap-box.scan-id input { border: 2px solid var(--navy); background: #eef3fa; }
 .result { margin-top: 16px; border: 2px solid var(--border); padding: 18px; background: #fff; min-height: 128px; }
 .result .name { font-size: 28px; font-weight: bold; }
 .result .detail { font-size: 18px; margin-top: 6px; }

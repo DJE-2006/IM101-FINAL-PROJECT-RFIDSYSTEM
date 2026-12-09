@@ -7,6 +7,8 @@
 --   3. attendance.date is copied from the session date (cannot be faked).
 --   4. Status is set automatically: no time_in -> Absent,
 --      otherwise fn_is_late() decides Late or Present.
+--   5. time_in_method: NULL when absent, otherwise RFID unless the
+--      kiosk said the student scanned the ID barcode.
 -- Fires from: txn_record_time_in (kiosk tap) and txn_close_session.
 -- =====================================================================
 CREATE OR REPLACE FUNCTION trg_fn_attendance_before_insert()
@@ -40,12 +42,16 @@ BEGIN
     NEW.date := v_date;
 
     IF NEW.time_in IS NULL THEN
-        NEW.status   := 'Absent';
-        NEW.time_out := NULL;
-    ELSIF fn_is_late(NEW.session_id, NEW.time_in) THEN
-        NEW.status := 'Late';
+        NEW.status         := 'Absent';
+        NEW.time_out       := NULL;
+        NEW.time_in_method := NULL;
     ELSE
-        NEW.status := 'Present';
+        NEW.time_in_method := coalesce(NEW.time_in_method, 'RFID');
+        IF fn_is_late(NEW.session_id, NEW.time_in) THEN
+            NEW.status := 'Late';
+        ELSE
+            NEW.status := 'Present';
+        END IF;
     END IF;
 
     RETURN NEW;

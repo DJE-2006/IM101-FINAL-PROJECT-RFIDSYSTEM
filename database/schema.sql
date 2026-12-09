@@ -35,13 +35,15 @@ CREATE TABLE app_user (
 -- STUDENT
 -- ---------------------------------------------------------------------
 CREATE TABLE student (
-    student_id    INTEGER       PRIMARY KEY,               -- HCDC ID number
+    student_id    INTEGER       PRIMARY KEY,               -- HCDC ID number (= the ID card barcode)
     student_name  VARCHAR(100)  NOT NULL,
-    rfid_uid      VARCHAR(50)   NOT NULL,
+    rfid_uid      VARCHAR(50),                             -- NULL = no RFID card yet (checks in with the ID barcode)
     created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
     CONSTRAINT ck_student_id_positive CHECK (student_id > 0),
-    CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),
-    CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$')
+    CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),   -- many NULLs allowed, each card only once
+    CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$'),
+    -- an ID barcode scanned into the card field by mistake would look like a valid UID
+    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text)
 );
 
 -- ---------------------------------------------------------------------
@@ -99,7 +101,10 @@ CREATE TABLE attendance (
     time_in        TIME,
     time_out       TIME,
     status         VARCHAR(20)  NOT NULL DEFAULT 'Present',
+    time_in_method VARCHAR(10),                             -- RFID card or ID barcode; NULL when absent
     CONSTRAINT ck_attendance_status         CHECK (status IN ('Present', 'Late', 'Absent')),
+    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE')),
+    CONSTRAINT ck_attendance_method_time    CHECK ((time_in IS NULL) = (time_in_method IS NULL)),
     CONSTRAINT ck_attendance_out_after_in   CHECK (time_out IS NULL OR time_in IS NULL OR time_out >= time_in),
     CONSTRAINT ck_attendance_absent_no_time CHECK (status <> 'Absent' OR time_in IS NULL),
     CONSTRAINT uq_attendance_student_session UNIQUE (student_id, session_id),

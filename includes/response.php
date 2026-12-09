@@ -50,6 +50,21 @@ function int_in(string $key, bool $required = true): ?int
     return (int)$v;
 }
 
+// Optional RFID card UID for a student: null = no card yet (the student checks in
+// with the ID card barcode). Rejects a UID equal to the student ID, which is what
+// lands in the field when the ID barcode is scanned there by mistake.
+function rfid_uid_in(int $studentId): ?string
+{
+    $raw = str_in('rfid_uid', 50, false);
+    if ($raw === null) return null;
+    $uid = strtoupper(preg_replace('/[^0-9A-Fa-f]/', '', $raw));
+    if (strlen($uid) < 4) json_err('RFID UID must have at least 4 hex characters (0-9, A-F), or be left empty');
+    if ($uid === (string)$studentId) {
+        json_err('The card UID is the same as the student ID: that is the ID barcode, not the RFID card. Tap the RFID card instead.');
+    }
+    return $uid;
+}
+
 function require_method(string $method): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== $method) json_err('Method not allowed', 405);

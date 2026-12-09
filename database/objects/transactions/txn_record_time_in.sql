@@ -8,13 +8,19 @@
 --   2. INSERT an audit_log row for the tap
 -- If the student is not enrolled or the session is closed, the trigger
 -- raises an error and BOTH inserts are rolled back.
--- Called from: sp_process_rfid_tap (kiosk tap).
+-- p_method: 'RFID' (card tap) or 'BARCODE' (ID card barcode scan); it is
+-- stored in attendance.time_in_method so instructors can see who did not
+-- use a card.
+-- Called from: sp_process_rfid_tap (kiosk tap / ID scan).
 -- Demo rollback (SQL editor):
---   CALL txn_record_time_in(<student not in class>, <session>, NULL);
+--   CALL txn_record_time_in(<student not in class>, <session>, 'RFID', NULL);
 -- =====================================================================
+DROP PROCEDURE IF EXISTS txn_record_time_in(INTEGER, INTEGER, TEXT);   -- old signature (before p_method)
+
 CREATE OR REPLACE PROCEDURE txn_record_time_in(
     p_student_id   INTEGER,
     p_session_id   INTEGER,
+    p_method       VARCHAR DEFAULT 'RFID',
     INOUT p_result TEXT DEFAULT NULL)
 LANGUAGE plpgsql
 AS $$
@@ -22,16 +28,18 @@ DECLARE
     v_error   TEXT;
     v_status  VARCHAR(20);
     v_time_in TIME;
+    v_method  VARCHAR(10) := upper(coalesce(p_method, 'RFID'));
 BEGIN
     BEGIN
-        INSERT INTO attendance (student_id, session_id, time_in)
-        VALUES (p_student_id, p_session_id, LOCALTIME(0))
+        INSERT INTO attendance (student_id, session_id, time_in, time_in_method)
+        VALUES (p_student_id, p_session_id, LOCALTIME(0), v_method)
         RETURNING status, time_in INTO v_status, v_time_in;
 
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('attendance', 'TIME_IN',
-                format('Student %s timed in at %s for session %s (%s)',
-                       p_student_id, v_time_in, p_session_id, v_status));
+                format('Student %s timed in at %s for session %s (%s, %s)',
+                       p_student_id, v_time_in, p_session_id, v_status,
+                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode' ELSE 'RFID card' END));
     EXCEPTION
         WHEN unique_violation THEN
             v_error := 'Student already has attendance for this session';

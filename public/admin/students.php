@@ -3,13 +3,13 @@ $title = 'Students'; $page = 'students'; $roles = 'admin';
 require __DIR__ . '/../partials/header.php';
 ?>
 <div class="page-head">
-  <div><h1>Students</h1><p class="sub">Register students, assign their RFID card and enroll them in schedules.</p></div>
+  <div><h1>Students</h1><p class="sub">Register students (type or scan the ID card barcode), assign their RFID card and enroll them in schedules.</p></div>
   <button type="button" class="primary" id="addBtn">Add student</button>
 </div>
 <div id="pageMsg" class="msg" role="alert"></div>
 <div class="panel">
   <div class="toolbar">
-    <div class="field"><label for="q">Search</label><input id="q" type="search" placeholder="ID, name or RFID UID"></div>
+    <div class="field"><label for="q">Search</label><input id="q" type="search" placeholder="ID, name or RFID UID (or scan an ID)"></div>
     <div class="field"><label for="fSched">Schedule</label><select id="fSched"></select></div>
     <span id="count" class="sub" style="color:#666;padding-bottom:6px"></span>
   </div>
@@ -27,13 +27,13 @@ require __DIR__ . '/../partials/header.php';
       <div class="row">
         <div class="field">
           <label for="student_id">Student ID</label>
-          <input id="student_id" name="student_id" inputmode="numeric" required maxlength="10" pattern="[0-9]{1,10}">
-          <div class="hint">Numbers only, e.g. 59841389</div>
+          <input id="student_id" name="student_id" inputmode="numeric" required maxlength="10" pattern="[0-9]{1,10}" autocomplete="off">
+          <div class="hint">Scan the barcode on the school ID, or type the number (e.g. 59841389)</div>
         </div>
         <div class="field">
-          <label for="rfid_uid">RFID card UID</label>
-          <input id="rfid_uid" name="rfid_uid" class="mono" required maxlength="50" pattern="[0-9A-Fa-f]{4,50}">
-          <div class="hint">Click here and tap the card on the reader</div>
+          <label for="rfid_uid">RFID card UID <span style="font-weight:normal">(optional)</span></label>
+          <input id="rfid_uid" name="rfid_uid" class="mono" maxlength="50" pattern="[0-9A-Fa-f]{4,50}" autocomplete="off">
+          <div class="hint">Click here and tap the card on the reader. Leave empty if the student has no card yet: they check in by scanning their ID barcode at the kiosk.</div>
         </div>
       </div>
       <div class="field">

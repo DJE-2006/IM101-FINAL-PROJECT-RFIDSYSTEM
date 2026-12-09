@@ -100,6 +100,7 @@ td.empty { text-align: center; color: var(--muted); padding: 18px; }
 .tag.Late { color: var(--warn); border-color: #e2c77c; background: #fdf7e6; }
 .tag.Absent { color: var(--bad); border-color: #e3a8a2; background: #fdf0ee; }
 .tag.Closed { color: #555; border-color: #c5c9cf; background: #f1f2f4; }
+.tag.Barcode, .tag.NoCard { color: #3d4f7a; border-color: #b4c0dc; background: #eef1f8; font-weight: normal; }
 
 /* Messages */
 .msg { padding: 8px 12px; border: 1px solid; margin-bottom: 12px; display: none; }
