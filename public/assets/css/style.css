@@ -65,7 +65,7 @@ button.primary, .btn.primary { background: var(--navy); border-color: var(--navy
 button.primary:hover, .btn.primary:hover { background: var(--navy-dark); }
 button.danger { color: var(--bad); border-color: #d9a29c; }
 button.danger:hover { background: #fdf0ee; }
-button.small { padding: 3px 8px; font-size: 13px; }
+button.small, .btn.small { padding: 3px 8px; font-size: 13px; }
 button:disabled { opacity: .55; cursor: default; }
 
 label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 3px; }

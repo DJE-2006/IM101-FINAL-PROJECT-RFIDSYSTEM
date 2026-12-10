@@ -8,6 +8,8 @@
 --   * p_method 'BARCODE':           p_credential is the student ID number
 --                                    scanned from the ID card barcode,
 --                                    looked up in student.student_id
+--   * p_method 'MANUAL':            same as BARCODE, but the student typed
+--                                    the ID number at the kiosk
 --     The caller always says which one it sent. An 8-digit ID number is
 --     also a valid hex UID, so the value alone cannot tell them apart.
 --   * unknown card / ID       -> logged in audit_log, rejected
@@ -46,15 +48,16 @@ DECLARE
     v_status     VARCHAR(20);
     v_txn        TEXT;
 BEGIN
-    IF v_method = 'BARCODE' THEN
-        -- ID card barcode = student ID number (at most 9 digits fit in INTEGER safely)
+    IF v_method IN ('BARCODE', 'MANUAL') THEN
+        -- ID card barcode / typed ID = student ID number (at most 9 digits fit in INTEGER safely)
         IF v_digits ~ '^[0-9]{1,9}$' THEN
             SELECT student_id, student_name INTO v_student_id, v_name
               FROM student WHERE student_id = v_digits::INTEGER;
         END IF;
         IF v_student_id IS NULL THEN
             INSERT INTO audit_log (table_name, action, details)
-            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was scanned', left(v_digits, 20)));
+            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was %s', left(v_digits, 20),
+                    CASE v_method WHEN 'MANUAL' THEN 'typed' ELSE 'scanned' END));
             p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
                         'message', format('ID %s is not registered', left(v_digits, 20)));
             RETURN;
@@ -72,7 +75,7 @@ BEGIN
         END IF;
     ELSE
         p_result := json_build_object('ok', false, 'action', 'ERROR',
-                    'message', 'Check-in method must be RFID or BARCODE');
+                    'message', 'Check-in method must be RFID, BARCODE or MANUAL');
         RETURN;
     END IF;
 

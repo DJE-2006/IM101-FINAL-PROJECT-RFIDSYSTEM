@@ -1,12 +1,13 @@
-/* Students: list, search, add (txn_register_student), edit, delete. */
+/* Students: list, search, add (txn_register_student), edit, delete, make sections. */
 (function () {
   'use strict';
-  var students = [], schedules = {}, scheduleRows = [], editing = null;
+  var students = [], schedules = {}, scheduleRows = [], sections = [], editing = null;
+  var wantSec = new URLSearchParams(location.search).get('section') || '';   // link from the Sections page
   var picked = {}, shown = [];   // bulk selection (student_id -> true), rows currently listed
   var dlg = document.getElementById('dlg'), form = document.getElementById('form');
 
   function load() {
-    return Promise.all([App.api('students/list.php'), App.api('schedules/list.php')]).then(function (r) {
+    return Promise.all([App.api('students/list.php'), App.api('schedules/list.php'), App.api('sections/list.php')]).then(function (r) {
       if (!r[0].ok) { App.showMsg('pageMsg', r[0].message || 'Could not load students.'); students = []; }
       else students = r[0].data;
       var exists = {};
@@ -18,18 +19,31 @@
       var keep = document.getElementById('fSched').value;
       App.fillSelect('fSched', scheduleRows, 'schedule_id', App.scheduleLabel, 'All schedules');
       document.getElementById('fSched').value = keep;
+      sections = r[2].ok ? r[2].data : [];
+      var fSec = document.getElementById('fSec'), keepSec = wantSec || fSec.value;
+      wantSec = '';
+      fSec.innerHTML = '<option value="">All sections</option><option value="none">No section</option>' + sectionOptions();
+      fSec.value = keepSec;
+      if (fSec.value !== keepSec) fSec.value = '';
       render();
     });
   }
 
+  function sectionOptions() {
+    return sections.map(function (x) {
+      return '<option value="' + App.esc(x.section_id) + '">' + App.esc(x.section_name) + ' (' + App.esc(x.student_count) + '/' + App.esc(x.max) + ')</option>';
+    }).join('');
+  }
+
   function render() {
     var q = document.getElementById('q').value.trim().toLowerCase();
-    var sid = document.getElementById('fSched').value;
+    var sid = document.getElementById('fSched').value, sec = document.getElementById('fSec').value;
     var rows = students.filter(function (s) {
       var hit = !q || String(s.student_id).indexOf(q) >= 0 || String(s.student_name).toLowerCase().indexOf(q) >= 0 ||
         String(s.rfid_uid || '').toLowerCase().indexOf(q) >= 0;
       var inSched = !sid || (s.schedule_ids || []).map(String).indexOf(sid) >= 0;
-      return hit && inSched;
+      var inSec = !sec || (sec === 'none' ? s.section_id === null : String(s.section_id) === sec);
+      return hit && inSched && inSec;
     });
     document.getElementById('count').textContent = rows.length + ' of ' + students.length + ' students';
     shown = rows;
@@ -41,6 +55,7 @@
       },
       function (s) { return '<td>' + App.esc(s.student_id) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.student_name) + '</td>'; },
+      function (s) { return s.section_name ? '<td>' + App.esc(s.section_name) + '</td>' : '<td><span style="color:#888">None</span></td>'; },
       function (s) {
         return s.rfid_uid ? '<td class="mono">' + App.esc(s.rfid_uid) + '</td>'
           : '<td><span class="tag NoCard" title="Checks in by scanning the ID card barcode">No card</span></td>';
@@ -107,6 +122,54 @@
     });
   });
 
+  // ---- section maker: the picked students go into new sections of at most 45 (api/sections/make.php)
+  var secDlg = document.getElementById('secDlg'), secTimer = null, secAsk = 0;
+  function secBody(preview) {
+    return { program: document.getElementById('secProgram').value.trim().toUpperCase(),
+             year_level: parseInt(document.getElementById('secYear').value, 10),
+             student_ids: pickedIds(), preview: preview };
+  }
+  function secPreview() {
+    var btn = document.getElementById('secSave'), plan = document.getElementById('secPlan'), ask = ++secAsk;
+    btn.disabled = true;
+    App.showMsg('secMsg', '');
+    var body = secBody(true);
+    if (!/^[A-Z]{2,10}$/.test(body.program)) { plan.innerHTML = ''; App.showMsg('secMsg', 'Program must be 2 to 10 letters, e.g. BSIT.'); return; }
+    plan.innerHTML = 'Working out the sections...';
+    App.api('sections/make.php', { body: body }).then(function (res) {
+      if (ask !== secAsk) return;   // an older preview answered after a newer one was asked
+      if (!res.ok) { plan.innerHTML = ''; App.showMsg('secMsg', res.message || 'Could not plan the sections.'); return; }
+      plan.innerHTML = res.data.sections.map(function (x) {
+        return '<div><b>' + App.esc(x.section_name) + '</b>: ' + App.esc(x.student_count) + ' students <span style="color:#888">(' +
+          App.esc(x.first) + ' to ' + App.esc(x.last) + ')</span></div>';
+      }).join('');
+      btn.textContent = 'Make ' + res.data.sections.length + ' section' + (res.data.sections.length === 1 ? '' : 's');
+      btn.disabled = false;
+    });
+  }
+  function secLater() { clearTimeout(secTimer); secTimer = setTimeout(secPreview, 300); }
+  document.getElementById('bulkSec').addEventListener('click', function () {
+    document.getElementById('secTitle').textContent = 'Make sections for ' + pickedIds().length + ' student' + (pickedIds().length === 1 ? '' : 's');
+    secDlg.showModal();
+    secPreview();
+  });
+  document.getElementById('secProgram').addEventListener('input', secLater);
+  document.getElementById('secYear').addEventListener('change', secPreview);
+  document.getElementById('secCancel').addEventListener('click', function () { secDlg.close(); });
+  document.getElementById('secForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = document.getElementById('secSave');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    App.api('sections/make.php', { body: secBody(false) }).then(function (res) {
+      if (!res.ok) { btn.disabled = false; App.showMsg('secMsg', res.message || 'Could not make the sections.'); return; }
+      secDlg.close();
+      picked = {};
+      App.showMsg('pageMsg', (res.message || 'Sections made') + '.', 'ok');
+      load();
+    });
+  });
+
   function open(student) {
     editing = student || null;
     form.reset();
@@ -114,10 +177,13 @@
     document.getElementById('dlgTitle').textContent = editing ? 'Edit student' : 'Add student';
     form.student_id.readOnly = !!editing;
     document.getElementById('schedField').style.display = editing ? 'none' : '';
+    document.getElementById('secField').style.display = editing ? '' : 'none';
+    form.section_id.innerHTML = '<option value="">No section</option>' + sectionOptions();
     if (editing) {
       form.student_id.value = editing.student_id;
       form.student_name.value = editing.student_name;
       form.rfid_uid.value = editing.rfid_uid || '';
+      form.section_id.value = editing.section_id === null ? '' : String(editing.section_id);
     } else {
       document.getElementById('schedList').innerHTML = scheduleRows.length ? scheduleRows.map(function (s) {
         return '<label><input type="checkbox" name="sched" value="' + App.esc(s.schedule_id) + '"> ' + App.esc(App.scheduleLabel(s)) + '</label>';
@@ -156,6 +222,7 @@
       rfid_uid: form.rfid_uid.value.trim().toUpperCase()
     };
     var path = 'students/update.php';
+    if (editing) body.section_id = form.section_id.value ? parseInt(form.section_id.value, 10) : null;
     if (!editing) {
       path = 'students/create.php';
       body.schedule_ids = Array.prototype.map.call(form.querySelectorAll('input[name=sched]:checked'), function (c) { return parseInt(c.value, 10); });
@@ -176,6 +243,7 @@
   document.getElementById('cancelBtn').addEventListener('click', function () { dlg.close(); });
   document.getElementById('q').addEventListener('input', render);
   document.getElementById('fSched').addEventListener('change', render);
+  document.getElementById('fSec').addEventListener('change', render);
   form.rfid_uid.addEventListener('keydown', function (e) {
     // USB readers type the UID then Enter; keep Enter from submitting half a form.
     if (e.key !== 'Enter') return;

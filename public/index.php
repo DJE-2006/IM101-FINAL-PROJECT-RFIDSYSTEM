@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/db.php';   // loads includes/config.php (no
 $demo = defined('DEMO_LOGIN') && DEMO_LOGIN === true;
 $demoAccounts = [
     ['Admin',      'admin',  'admin123',      'Students, schedules, users, reports, audit log'],
-    ['Instructor', 'mreyes', 'instructor123', 'Start and close class sessions, attendance'],
+    ['IT Instructor', 'itinstructor', 'instructor123', 'Handles all 11 subjects: sessions, exams, attendance'],
 ];
 ?>
 <!DOCTYPE html>

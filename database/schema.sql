@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS class_session     CASCADE;
 DROP TABLE IF EXISTS student_schedule  CASCADE;
 DROP TABLE IF EXISTS schedule          CASCADE;
 DROP TABLE IF EXISTS student           CASCADE;
+DROP TABLE IF EXISTS section           CASCADE;
 DROP TABLE IF EXISTS app_user          CASCADE;
 DROP TABLE IF EXISTS audit_log         CASCADE;
 
@@ -32,6 +33,21 @@ CREATE TABLE app_user (
 );
 
 -- ---------------------------------------------------------------------
+-- SECTION  (a block of students who take their subjects together, e.g.
+-- BSIT 2A; at most 45 students: trg_student_section_limit)
+-- ---------------------------------------------------------------------
+CREATE TABLE section (
+    section_id    SERIAL        PRIMARY KEY,
+    section_name  VARCHAR(30)   NOT NULL,                  -- program + year + letter, e.g. BSIT 2A
+    program       VARCHAR(10)   NOT NULL,                  -- e.g. BSIT
+    year_level    SMALLINT      NOT NULL,
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    CONSTRAINT uq_section_name    UNIQUE (section_name),
+    CONSTRAINT ck_section_program CHECK (program ~ '^[A-Z]{2,10}$'),
+    CONSTRAINT ck_section_year    CHECK (year_level BETWEEN 1 AND 5)
+);
+
+-- ---------------------------------------------------------------------
 -- STUDENT
 -- ---------------------------------------------------------------------
 CREATE TABLE student (
@@ -39,11 +55,15 @@ CREATE TABLE student (
     student_name  VARCHAR(100)  NOT NULL,
     rfid_uid      VARCHAR(50),                             -- NULL = no RFID card yet (checks in with the ID barcode)
     created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    section_id    INTEGER,                                 -- NULL = not in a section yet
     CONSTRAINT ck_student_id_positive CHECK (student_id > 0),
     CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),   -- many NULLs allowed, each card only once
     CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$'),
     -- an ID barcode scanned into the card field by mistake would look like a valid UID
-    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text)
+    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text),
+    -- deleting a section keeps its students, now without a section
+    CONSTRAINT fk_student_section FOREIGN KEY (section_id) REFERENCES section(section_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- ---------------------------------------------------------------------
@@ -114,9 +134,9 @@ CREATE TABLE attendance (
     time_in        TIME,
     time_out       TIME,
     status         VARCHAR(20)  NOT NULL DEFAULT 'Present',
-    time_in_method VARCHAR(10),                             -- RFID card or ID barcode; NULL when absent
+    time_in_method VARCHAR(10),                             -- RFID card, ID barcode or typed ID; NULL when absent
     CONSTRAINT ck_attendance_status         CHECK (status IN ('Present', 'Late', 'Absent')),
-    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE')),
+    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE', 'MANUAL')),
     CONSTRAINT ck_attendance_method_time    CHECK ((time_in IS NULL) = (time_in_method IS NULL)),
     CONSTRAINT ck_attendance_out_after_in   CHECK (time_out IS NULL OR time_in IS NULL OR time_out >= time_in),
     CONSTRAINT ck_attendance_absent_no_time CHECK (status <> 'Absent' OR time_in IS NULL),
@@ -144,6 +164,7 @@ CREATE TABLE audit_log (
 -- already get unique B-tree indexes automatically.
 -- ---------------------------------------------------------------------
 CREATE INDEX student_name_index           ON student (student_name);
+CREATE INDEX student_section_index        ON student (section_id);
 CREATE INDEX attendance_date_index        ON attendance (date);
 CREATE INDEX attendance_status_index      ON attendance (status);
 CREATE INDEX attendance_timein_index      ON attendance (time_in);

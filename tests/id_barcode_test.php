@@ -1,6 +1,7 @@
 <?php
 // ID barcode tests: students without an RFID card, the ID-barcode-in-the-card-field guard,
-// and kiosk check-in by scanning the school ID (sp_process_rfid_tap method BARCODE).
+// and kiosk check-in by scanning the school ID (sp_process_rfid_tap method BARCODE)
+// or by typing it (method MANUAL).
 // Runs against the database in includes/config.php, after database/upgrade.sql.
 //
 // Run (from the project folder; start.bat's server running for the HTTP part):
@@ -120,6 +121,12 @@ try {
     check('BARCODE known ID, no class: NO_SESSION', ($r['action'] ?? '') === 'NO_SESSION', json_encode($r));
     $r = tap('99999999999999', null, 'BARCODE');
     check('BARCODE number too big for an ID: UNKNOWN (no error)', ($r['action'] ?? '') === 'UNKNOWN', json_encode($r));
+    $r = tap('987650998', null, 'MANUAL');
+    check('MANUAL unknown ID: UNKNOWN', ($r['action'] ?? '') === 'UNKNOWN', json_encode($r));
+    check('MANUAL unknown ID: audit says typed',
+          (int)one("SELECT count(*) FROM audit_log WHERE action = 'UNKNOWN_ID' AND details LIKE ?", ['%987650998 was typed%']) > 0);
+    $r = tap((string)$A, null, 'MANUAL');
+    check('MANUAL known ID, no class: NO_SESSION', ($r['action'] ?? '') === 'NO_SESSION', json_encode($r));
 
     $day = date('l');
     $instructor = one("SELECT user_id FROM app_user WHERE role = 'instructor' ORDER BY user_id LIMIT 1");
@@ -145,6 +152,14 @@ try {
         check('RFID card tap: TIME_IN with method RFID', ($r['action'] ?? '') === 'TIME_IN' && ($r['method'] ?? '') === 'RFID', json_encode($r));
         check('attendance.time_in_method = RFID',
               one('SELECT time_in_method FROM attendance WHERE student_id = ? AND session_id = ?', [$D, $session]) === 'RFID');
+
+        run('INSERT INTO student_schedule (student_id, schedule_id) VALUES (?, ?)', [$B, $schedule]);
+        $r = tap((string)$B, $session, 'MANUAL');
+        check('MANUAL typed ID: TIME_IN', ($r['action'] ?? '') === 'TIME_IN' && ($r['method'] ?? '') === 'MANUAL', json_encode($r));
+        check('attendance.time_in_method = MANUAL',
+              one('SELECT time_in_method FROM attendance WHERE student_id = ? AND session_id = ?', [$B, $session]) === 'MANUAL');
+        check('audit log says typed ID',
+              (int)one("SELECT count(*) FROM audit_log WHERE action = 'TIME_IN' AND details LIKE ?", ["%$B%session $session%typed ID%"]) > 0);
 
         run("UPDATE attendance SET status = 'Absent' WHERE student_id = ? AND session_id = ?", [$A, $session]);
         check('marking Absent clears the method',
@@ -211,12 +226,24 @@ try {
             } else {
                 check('tap BARCODE while turned off: 403 BARCODE_OFF', $r['code'] === 403 && ($r['json']['data']['action'] ?? '') === 'BARCODE_OFF', $r['body']);
             }
+            $r = $http('POST', '/api/attendance/tap.php', ['method' => 'MANUAL', 'student_id' => '9876-50999', 'kiosk_token' => $token]);
+            if (kiosk_manual_enabled()) {
+                check('tap MANUAL unknown ID (dash allowed): UNKNOWN', ($r['json']['data']['action'] ?? '') === 'UNKNOWN'
+                      && str_contains($r['json']['message'] ?? '', '987650999'), $r['body']);
+                $r = $http('POST', '/api/attendance/tap.php', ['method' => 'MANUAL', 'student_id' => '5984x2517', 'kiosk_token' => $token]);
+                check('tap MANUAL with a letter: refused before the database', ($r['json']['data']['action'] ?? '') === 'UNKNOWN'
+                      && str_contains($r['json']['message'] ?? '', 'digits'), $r['body']);
+            } else {
+                check('tap MANUAL while turned off: 403 MANUAL_OFF', $r['code'] === 403 && ($r['json']['data']['action'] ?? '') === 'MANUAL_OFF', $r['body']);
+            }
             $r = $http('POST', '/api/attendance/tap.php', ['method' => 'NFC', 'rfid_uid' => 'ABCD', 'kiosk_token' => $token]);
             check('tap with an unknown method: 400', $r['code'] === 400, $r['body']);
         }
         $page = @file_get_contents($BASE . '/kiosk/index.php') ?: '';
         check('kiosk shows the "Scan your school ID" button only when enabled',
               str_contains($page, 'id="modeBtn"') === kiosk_barcode_enabled());
+        check('kiosk shows the "Type your school ID" button only when enabled',
+              str_contains($page, 'id="manualBtn"') === kiosk_manual_enabled());
     }
 } catch (Throwable $e) {
     check('test run', false, $e->getMessage());

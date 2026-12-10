@@ -1,8 +1,11 @@
 # RFID Attendance Monitoring System (HCDC)
 IM101 Final Project · PRX Solid · BSIT 2A
 
-PHP 8 + PostgreSQL (Supabase) web app for RFID time-in/out with automatic Present/Late/Absent,
-Admin and Instructor logins, full CRUD, a kiosk tap screen and an attendance report.
+PHP 8 + PostgreSQL (Supabase) web app for RFID time-in/out with automatic Present/Late/Absent.
+Students without a card scan the barcode on their school ID instead. Admins manage students, schedules
+and users, hand subjects to instructors, and make sections (blocks such as BSIT 2A, at most 45 students,
+alphabetical by surname) that can be enrolled in a subject at once; instructors add the subjects they handle, fill their class lists, start a class or an exam
+day, and close attendance. There is a kiosk tap screen and an attendance report.
 All 12 required database objects (3 transactions, 3 procedures, 3 triggers, 3 functions) run from the app.
 
 ## Setup (about 5 minutes)
@@ -15,7 +18,8 @@ All 12 required database objects (3 transactions, 3 procedures, 3 triggers, 3 fu
 
 Have XAMPP? Skip steps 5 and 6 and use the next section instead.
 
-Logins: `admin` / `admin123` (admin), `mreyes` / `instructor123` (instructor).
+Logins: `admin` / `admin123` (admin), `itinstructor` / `instructor123` (IT instructor, handles all 11 subjects).
+Other instructors (`mreyes`, `jsantos`, ...) use `instructor123` too.
 Demo cards: A1B2C3D4, B2C3D4E5, C3D4E5F6, D4E5F6A7 (type the UID + Enter on the kiosk).
 
 ## Running it on XAMPP

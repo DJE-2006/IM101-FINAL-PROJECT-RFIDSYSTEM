@@ -8,7 +8,7 @@
 --   4. Status is set automatically: no time_in -> Absent,
 --      otherwise fn_is_late() decides Late or Present.
 --   5. time_in_method: NULL when absent, otherwise RFID unless the
---      kiosk said the student scanned the ID barcode.
+--      kiosk said the student scanned or typed the school ID.
 -- Fires from: txn_record_time_in (kiosk tap) and txn_close_session.
 -- =====================================================================
 CREATE OR REPLACE FUNCTION trg_fn_attendance_before_insert()

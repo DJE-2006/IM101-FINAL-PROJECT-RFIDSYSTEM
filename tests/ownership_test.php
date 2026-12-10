@@ -73,7 +73,13 @@ if (!$fx) { fwrite(STDERR, "No class session with attendance owned by an instruc
 $S     = (int)$fx[0]['session_id'];
 $owner = ['id' => (int)$fx[0]['instructor_id'], 'username' => $fx[0]['username']];
 
-$other = q("SELECT user_id, username FROM app_user WHERE role = 'instructor' AND user_id <> ? ORDER BY user_id LIMIT 1", [$owner['id']]);
+// ...and an instructor with no claim on it: did not start it and does not handle its subject.
+$other = q("SELECT user_id, username FROM app_user
+             WHERE role = 'instructor' AND user_id <> ?
+               AND user_id IS DISTINCT FROM (SELECT sch.instructor_id FROM class_session cs
+                                               JOIN schedule sch ON sch.schedule_id = cs.schedule_id
+                                              WHERE cs.session_id = ?)
+             ORDER BY user_id LIMIT 1", [$owner['id'], $S]);
 $admin = q("SELECT user_id, username FROM app_user WHERE role = 'admin' ORDER BY user_id LIMIT 1");
 if (!$other || !$admin) { fwrite(STDERR, "Need a second instructor and an admin account.\n"); exit(1); }
 $other = ['id' => (int)$other[0]['user_id'], 'username' => $other[0]['username']];
@@ -96,9 +102,11 @@ check('unknown user is refused', !can($noUser, $S));
 check('admin cannot manage an unknown session', !can($admin['id'], $noSession));
 
 $mismatch = (int)one("SELECT COUNT(*) FROM app_user u CROSS JOIN class_session cs
+                         JOIN schedule sch ON sch.schedule_id = cs.schedule_id
                        WHERE fn_can_manage_session(u.user_id, cs.session_id)
-                             <> (u.role = 'admin' OR cs.instructor_id = u.user_id)");
-check('matches "admin or starter" for every user x session', $mismatch === 0, "$mismatch mismatches");
+                             <> (u.role = 'admin' OR cs.instructor_id = u.user_id
+                                 OR (u.role = 'instructor' AND sch.instructor_id = u.user_id))");
+check('matches "admin, starter or current subject instructor" for every user x session', $mismatch === 0, "$mismatch mismatches");
 
 // ---------------------------------------------------------------- 2. txn_close_session
 echo "\ntxn_close_session\n";
@@ -191,9 +199,14 @@ if (http('GET', '/api/auth/me.php')['code'] === 0) {
         // sessions/list
         $sessions = fn($who) => http('GET', '/api/sessions/list.php', [], $jar[$who])['json']['data'] ?? null;
         $mine = $sessions('owner');
-        $want = (int)one('SELECT COUNT(*) FROM class_session WHERE instructor_id = ?', [$owner['id']]);
+        // own = started by the owner, or a session of a subject the owner handles now
+        $ownIds = array_map('intval', array_column(q('SELECT cs.session_id FROM class_session cs
+                                                         JOIN schedule sch ON sch.schedule_id = cs.schedule_id
+                                                        WHERE cs.instructor_id = ? OR sch.instructor_id = ?',
+                                                     [$owner['id'], $owner['id']]), 'session_id'));
+        $want = count($ownIds);
         check('sessions/list: owner sees only own sessions',
-              is_array($mine) && !array_filter($mine, fn($s) => (int)$s['instructor_id'] !== $owner['id']));
+              is_array($mine) && !array_diff(array_map(fn($s) => (int)$s['session_id'], $mine), $ownIds));
         check('sessions/list: owner sees all own sessions', is_array($mine) && count($mine) === $want, 'got ' . count($mine ?? []) . ", want $want");
         check('sessions/list: other instructor does not see the session',
               !in_array($S, array_map(fn($s) => (int)$s['session_id'], $sessions('other') ?? []), true));

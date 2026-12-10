@@ -18,6 +18,10 @@ define('KIOSK_DEVICE_KEY', getenv('KIOSK_DEVICE_KEY') ?: '');   // the ESP32 ske
 // Kiosk accepts the ID card barcode (student ID) as well as RFID card taps.
 // false = RFID cards only. Barcode check-ins are marked "ID scan" on the attendance page.
 define('KIOSK_BARCODE_CHECKIN', filter_var(getenv('KIOSK_BARCODE_CHECKIN') ?: 'true', FILTER_VALIDATE_BOOLEAN));
+// Kiosk lets a student type their school ID number (for a lost card or an unreadable barcode).
+// Anyone who knows a classmate's ID number can type it, so these check-ins are marked
+// "Typed ID" on the attendance page. false = hide the "Type your school ID" button.
+define('KIOSK_MANUAL_ID', filter_var(getenv('KIOSK_MANUAL_ID') ?: 'true', FILTER_VALIDATE_BOOLEAN));
 // One-click demo accounts on the login page (they use the seed passwords).
 // Turn off (false) before real use: anyone who opens the page could log in as admin.
 define('DEMO_LOGIN', filter_var(getenv('DEMO_LOGIN') ?: 'true', FILTER_VALIDATE_BOOLEAN));

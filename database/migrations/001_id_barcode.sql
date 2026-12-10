@@ -21,9 +21,11 @@ ALTER TABLE attendance DISABLE TRIGGER trg_attendance_before_update;
 UPDATE attendance SET time_in_method = 'RFID'
  WHERE time_in IS NOT NULL AND time_in_method IS NULL;
 ALTER TABLE attendance ENABLE TRIGGER trg_attendance_before_update;
+-- 'MANUAL' comes from migration 003. It is listed here too: upgrade.sql runs
+-- every migration again, and a narrower CHECK would fail on typed-ID rows.
 ALTER TABLE attendance DROP CONSTRAINT IF EXISTS ck_attendance_method;
 ALTER TABLE attendance ADD CONSTRAINT ck_attendance_method
-    CHECK (time_in_method IN ('RFID', 'BARCODE'));
+    CHECK (time_in_method IN ('RFID', 'BARCODE', 'MANUAL'));
 ALTER TABLE attendance DROP CONSTRAINT IF EXISTS ck_attendance_method_time;
 ALTER TABLE attendance ADD CONSTRAINT ck_attendance_method_time
     CHECK ((time_in IS NULL) = (time_in_method IS NULL));

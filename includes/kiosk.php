@@ -59,6 +59,13 @@ function kiosk_barcode_enabled(): bool
     return defined('KIOSK_BARCODE_CHECKIN') && KIOSK_BARCODE_CHECKIN === true;
 }
 
+// Typing the school ID number at the kiosk (KIOSK_MANUAL_ID in config.php).
+// Easiest of all to misuse (only the number is needed), so off unless switched on.
+function kiosk_manual_enabled(): bool
+{
+    return defined('KIOSK_MANUAL_ID') && KIOSK_MANUAL_ID === true;
+}
+
 function kiosk_device_key_ok(string $key): bool
 {
     $want = kiosk_device_key();

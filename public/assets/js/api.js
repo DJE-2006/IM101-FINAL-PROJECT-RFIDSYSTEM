@@ -124,6 +124,7 @@
     admin: [
       ['dashboard', 'Dashboard', 'public/admin/dashboard.php'],
       ['students', 'Students', 'public/admin/students.php'],
+      ['sections', 'Sections', 'public/admin/sections.php'],
       ['schedules', 'Schedules', 'public/admin/schedules.php'],
       ['users', 'Users', 'public/admin/users.php'],
       ['sessions', 'Class Sessions', 'public/instructor/sessions.php'],

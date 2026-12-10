@@ -8,9 +8,9 @@
 --   2. INSERT an audit_log row for the tap
 -- If the student is not enrolled or the session is closed, the trigger
 -- raises an error and BOTH inserts are rolled back.
--- p_method: 'RFID' (card tap) or 'BARCODE' (ID card barcode scan); it is
--- stored in attendance.time_in_method so instructors can see who did not
--- use a card.
+-- p_method: 'RFID' (card tap), 'BARCODE' (ID card barcode scan) or
+-- 'MANUAL' (ID number typed at the kiosk); it is stored in
+-- attendance.time_in_method so instructors can see who did not use a card.
 -- Called from: sp_process_rfid_tap (kiosk tap / ID scan).
 -- Demo rollback (SQL editor):
 --   CALL txn_record_time_in(<student not in class>, <session>, 'RFID', NULL);
@@ -39,7 +39,9 @@ BEGIN
         VALUES ('attendance', 'TIME_IN',
                 format('Student %s timed in at %s for session %s (%s, %s)',
                        p_student_id, v_time_in, p_session_id, v_status,
-                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode' ELSE 'RFID card' END));
+                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode'
+                                     WHEN 'MANUAL'  THEN 'typed ID'
+                                     ELSE 'RFID card' END));
     EXCEPTION
         WHEN unique_violation THEN
             v_error := 'Student already has attendance for this session';

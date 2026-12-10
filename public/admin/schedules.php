@@ -15,9 +15,13 @@ require __DIR__ . '/../partials/header.php';
     <div class="field"><label for="fDay">Day</label>
       <select id="fDay"><option value="">All days</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select>
     </div>
+    <!-- admins: hand the ticked subjects to one instructor (all or nothing) -->
+    <div class="field" id="bulkBar" hidden><label for="bulkTo">Assign <span id="pickCount">0</span> selected to</label>
+      <div style="display:flex;gap:6px"><select id="bulkTo"></select><button type="button" id="bulkBtn">Assign</button></div>
+    </div>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>ID</th><th>Subject</th><th>Day</th><th>Time</th><th>Room</th><th>Handled by</th><th class="num">Enrolled</th><th></th></tr></thead>
+    <thead><tr><th id="pickHead" hidden><input type="checkbox" id="pickAll" aria-label="Select all shown subjects"></th><th>ID</th><th>Subject</th><th>Day</th><th>Time</th><th>Room</th><th>Handled by</th><th class="num">Enrolled</th><th></th></tr></thead>
     <tbody id="body"><tr><td class="empty" colspan="8">Loading...</td></tr></tbody>
   </table></div>
 </div>
@@ -52,6 +56,7 @@ require __DIR__ . '/../partials/header.php';
       <div id="enrollMsg" class="msg" role="alert"></div>
       <div class="toolbar" style="margin-bottom:6px">
         <div class="field" style="flex:1"><input id="enrollQ" type="search" placeholder="Filter by name or ID" aria-label="Filter students" style="width:100%"></div>
+        <div class="field"><select id="enrollSec" aria-label="Tick a whole section"><option value="">Tick a section...</option></select></div>
         <button type="button" class="small" id="enrollAll">Select all shown</button>
         <button type="button" class="small" id="enrollNone">Clear shown</button>
       </div>

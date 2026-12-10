@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Sample data (at least 10 rows in every main table)
 -- Passwords: admins = admin123, instructors = instructor123 (bcrypt)
+-- itinstructor (user 11) is the IT demo instructor: handles all 11 subjects
 -- =====================================================================
 SET TIME ZONE 'Asia/Manila';
 
@@ -14,7 +15,8 @@ INSERT INTO app_user (username, password, role, instructor_name) VALUES
 ('lmendoza',  '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Liza M. Mendoza'),
 ('fvillanueva','$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Felix R. Villanueva'),
 ('cbautista', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Carmela S. Bautista'),
-('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz');
+('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz'),
+('itinstructor','$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'IT Instructor');
 
 INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59842517, 'Dhruv Jae E. Guboc',            'A1B2C3D4'),
@@ -30,19 +32,23 @@ INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59840107, 'Gwyneth Anne L. Flores',       '4E5F6071'),
 (59840108, 'Harold James B. Morales',      '5F607182');
 
--- instructor_id = the instructor who handles the subject (users 3-10 above)
+-- the 12 sample students form one block, BSIT 2A (at most 45 per section)
+INSERT INTO section (section_name, program, year_level) VALUES ('BSIT 2A', 'BSIT', 2);
+UPDATE student SET section_id = (SELECT section_id FROM section WHERE section_name = 'BSIT 2A');
+
+-- instructor_id = the instructor who handles the subject: the IT demo instructor (user 11)
 INSERT INTO schedule (subject_name, day, start_time, end_time, room, instructor_id) VALUES
-('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 3),
-('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     4),
-('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     5),
-('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     5),
-('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  6),
-('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     7),
-('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 8),
-('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      8),
-('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 9),
-('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 10),
-('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     3);
+('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 11),
+('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     11),
+('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     11),
+('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     11),
+('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  11),
+('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     11),
+('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 11),
+('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      11),
+('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 11),
+('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 11),
+('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     11);
 
 -- every student takes schedules 1-10; the first six also take schedule 11
 INSERT INTO student_schedule (student_id, schedule_id)
@@ -90,5 +96,6 @@ UPDATE class_session SET status = 'closed';
 INSERT INTO audit_log (table_name, action, details) VALUES
 ('app_user', 'SEED', 'Initial users loaded'),
 ('student',  'SEED', 'Initial students loaded'),
+('section',  'SEED', 'Section BSIT 2A loaded with the 12 sample students'),
 ('schedule', 'SEED', 'Initial schedules loaded'),
 ('class_session', 'SEED', 'Past sessions loaded and closed');

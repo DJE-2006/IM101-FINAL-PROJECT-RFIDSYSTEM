@@ -58,43 +58,65 @@
   var FAIL_TITLE = {
     UNKNOWN: 'Card not registered', NO_SESSION: 'No open class', DUPLICATE: 'Already tapped',
     DONE: 'Already timed out', ABSENT: 'Marked absent', ERROR: 'Tap not recorded',
-    KIOSK_LOCKED: 'Kiosk not activated', BARCODE_OFF: 'ID scan turned off'
+    KIOSK_LOCKED: 'Kiosk not activated', BARCODE_OFF: 'ID scan turned off', MANUAL_OFF: 'Typing the ID is turned off'
   };
 
-  // ---- Check-in method: RFID card (default) or one scan of the school ID barcode.
-  // The student presses the button first, because a scanned 8-digit ID number is also a
-  // valid card UID: the kiosk must be told which one is coming, never guess. After one
-  // scan, or 20 s without one, the kiosk goes back to card mode so the next student's
-  // card tap is not read as an ID number.
-  var modeBtn = document.getElementById('modeBtn');
+  // ---- Check-in method: RFID card (default), one scan of the school ID barcode, or the
+  // school ID number typed by hand. The student presses a button first, because an 8-digit
+  // ID number is also a valid card UID: the kiosk must be told which one is coming, never
+  // guess. After one entry, or a while without one, the kiosk goes back to card mode so
+  // the next student's card tap is not read as an ID number.
+  var modeBtns = Array.prototype.slice.call(document.querySelectorAll('.mode-switch button[data-mode]'));
   var tapBox = document.querySelector('.tap-box');
-  var mode = 'RFID', modeTimer = null, MODE_TIMEOUT = 20000;
+  var mode = 'RFID', modeTimer = null;
+  var MODE_TIMEOUT = { BARCODE: 20000, MANUAL: 30000 };   // MANUAL: restarted on every key press
   var TEXT = {
     RFID: { prompt: 'Tap your RFID card', placeholder: 'Waiting for card...', label: 'RFID card UID',
             hint: 'First tap records time in. The next tap records time out. If no reader is attached, type the UID and press Enter.' },
     BARCODE: { prompt: 'Scan the barcode on your school ID', placeholder: 'Waiting for ID barcode...', label: 'Student ID number',
-               hint: 'Hold the barcode under the scanner, or type your ID number and press Enter. Check-ins by ID are marked for your instructor.' }
+               button: 'No card? Scan your school ID',
+               hint: 'Hold the barcode under the scanner. Check-ins by ID are marked for your instructor.' },
+    MANUAL: { prompt: 'Type your school ID number', placeholder: 'School ID number', label: 'Student ID number',
+              button: 'Type your school ID',
+              hint: 'Type the ID number printed on your school ID and press Enter. Typed check-ins are marked for your instructor.' }
   };
+  // How each check-in method is shown in the result box and the recent list.
+  var VIA = {
+    BARCODE: { note: ' | by school ID scan', recent: ' (ID scan)', read: 'ID read' },
+    MANUAL:  { note: ' | by typed school ID', recent: ' (typed ID)', read: 'ID entered' }
+  };
+
+  function armModeTimer() {
+    clearTimeout(modeTimer);
+    if (mode !== 'RFID') modeTimer = setTimeout(function () { setMode('RFID'); }, MODE_TIMEOUT[mode]);
+  }
 
   function setMode(m) {
     mode = m;
-    clearTimeout(modeTimer);
     var t = TEXT[m];
     document.getElementById('prompt').textContent = t.prompt;
     document.getElementById('uidLabel').textContent = t.label;
     document.getElementById('tapHint').textContent = t.hint;
     input.placeholder = t.placeholder;
-    input.setAttribute('inputmode', m === 'BARCODE' ? 'numeric' : 'text');
-    tapBox.classList.toggle('scan-id', m === 'BARCODE');
-    if (modeBtn) {
-      modeBtn.setAttribute('aria-pressed', m === 'BARCODE' ? 'true' : 'false');
-      modeBtn.textContent = m === 'BARCODE' ? 'Cancel: I will tap my RFID card' : 'No card? Scan your school ID';
-    }
-    if (m === 'BARCODE') modeTimer = setTimeout(function () { setMode('RFID'); }, MODE_TIMEOUT);
+    input.setAttribute('inputmode', m === 'RFID' ? 'text' : 'numeric');
+    tapBox.classList.toggle('scan-id', m !== 'RFID');
+    modeBtns.forEach(function (b) {
+      var on = b.getAttribute('data-mode') === m;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.textContent = on ? 'Cancel: I will tap my RFID card' : TEXT[b.getAttribute('data-mode')].button;
+    });
+    armModeTimer();
     input.value = '';
     input.focus();
   }
-  if (modeBtn) modeBtn.addEventListener('click', function () { setMode(mode === 'BARCODE' ? 'RFID' : 'BARCODE'); });
+  modeBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = b.getAttribute('data-mode');
+      setMode(mode === m ? 'RFID' : m);
+    });
+  });
+  // A student typing slowly must not be sent back to card mode halfway through the number.
+  input.addEventListener('input', function () { if (mode === 'MANUAL') armModeTimer(); });
 
   // Kiosk token (see includes/kiosk.php). The tap endpoint only accepts taps from a
   // browser that a logged-in staff member activated today, so a student's phone
@@ -148,12 +170,13 @@
     if (!busy && queue.length) tap(queue.shift());
   }
 
-  // item = { method: 'RFID' | 'BARCODE', value: card UID or student ID, key: for duplicate checks }
+  // item = { method: 'RFID' | 'BARCODE' | 'MANUAL', value: card UID or student ID, key: for duplicate checks }
   function tap(item) {
     busy = true;
     var settled = false;
-    var byId = item.method === 'BARCODE';
-    var body = byId ? { method: 'BARCODE', student_id: item.value } : { rfid_uid: item.value };
+    var via = VIA[item.method];   // undefined for a card tap
+    var byId = !!via;
+    var body = byId ? { method: item.method, student_id: item.value } : { rfid_uid: item.value };
     if (sessSel.value) body.session_id = parseInt(sessSel.value, 10);
     var tok = getToken();
     if (tok) body.kiosk_token = tok.token;
@@ -181,8 +204,8 @@
         var detail = (out ? 'Time out ' : 'Time in ') + (d.time || '') + (out ? '' : ' - ' + status +
           (status === 'Late' && d.minutes_late ? ' (' + d.minutes_late + ' min late)' : ''));
         show(out ? 'out' : status, d.student || 'Student', detail,
-          (d.subject || '') + (d.message ? ' | ' + d.message : '') + (byId ? ' | by school ID' : ''));
-        addRecent(d.student || item.value, (out ? 'Time out' : status) + (byId ? ' (ID scan)' : ''));
+          (d.subject || '') + (d.message ? ' | ' + d.message : '') + (byId ? via.note : ''));
+        addRecent(d.student || item.value, (out ? 'Time out' : status) + (byId ? via.recent : ''));
         beep(true);
       } else {
         var action = String(d.action || '').toUpperCase();
@@ -205,13 +228,20 @@
     var raw = input.value.trim();
     input.value = '';
     var item;
-    if (mode === 'BARCODE') {
+    if (mode !== 'RFID') {
+      var m = mode;
       // Scanners may add start/stop characters (e.g. *59841389*): keep the digits.
-      var id = raw.replace(/\D/g, '');
+      // A typed ID may contain spaces or dashes (5984-2517); anything else is a typo.
+      var id = m === 'BARCODE' ? raw.replace(/\D/g, '') : raw.replace(/[\s-]/g, '');
       if (!raw) return;
-      setMode('RFID');   // one scan per button press
-      if (!/^[0-9]{1,9}$/.test(id)) { show('error', 'Not an ID number', 'Scan the barcode on the front of your school ID.'); beep(false); return; }
-      item = { method: 'BARCODE', value: id, key: 'ID:' + id };
+      setMode('RFID');   // one ID per button press
+      if (!/^[0-9]{1,9}$/.test(id)) {
+        show('error', 'Not an ID number', m === 'BARCODE' ? 'Scan the barcode on the front of your school ID.'
+          : 'Type only the digits of your school ID number.');
+        beep(false);
+        return;
+      }
+      item = { method: m, value: id, key: 'ID:' + id };
     } else {
       var uid = raw.toUpperCase().replace(/[^0-9A-F]/g, '');
       if (!uid) return;
@@ -227,7 +257,7 @@
     queue.push(item);
     if (busy) {
       // Tell the student their tap was read, instead of silently waiting.
-      show('idle', 'Please wait', (item.method === 'BARCODE' ? 'ID read' : 'Card read') + '. Recording the previous tap first' +
+      show('idle', 'Please wait', (VIA[item.method] ? VIA[item.method].read : 'Card read') + '. Recording the previous tap first' +
         (queue.length > 1 ? ' (' + queue.length + ' waiting).' : '.'));
     }
     next();

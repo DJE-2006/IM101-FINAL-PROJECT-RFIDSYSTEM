@@ -2,8 +2,10 @@
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/assign.php';
 // POST {schedule_id?, subject_name, day, start_time, end_time, room, instructor_id?} -> INSERT or UPDATE
 // Admin: any subject; instructor_id picks who handles it (empty = not assigned).
+//   A change of instructor is logged (ASSIGNED / UNASSIGNED), like api/schedules/assign.php.
 // Instructor: adds subjects they handle themselves; edits only those (fn_can_manage_schedule).
 require_method('POST');
 $me = require_role('admin', 'instructor');
@@ -24,11 +26,7 @@ if ($id) require_schedule_access($me, $id);
 
 if ($isAdmin) {
     $owner = int_in('instructor_id', false);
-    if ($owner !== null) {
-        $st = db()->prepare('SELECT role FROM app_user WHERE user_id = ?');
-        $st->execute([$owner]);
-        if ($st->fetchColumn() !== 'instructor') json_err('Choose an instructor account to handle this subject');
-    }
+    if (!assign_instructor_ok(db(), $owner)) json_err('Choose an instructor account to handle this subject');
 } else {
     $owner = (int)$me['user_id'];
 }
@@ -54,10 +52,17 @@ try {
 
     if ($id) {
         // an instructor keeps the subject; only an admin can hand it to someone else
+        $pdo->beginTransaction();
+        $st = $pdo->prepare('SELECT instructor_id FROM schedule WHERE schedule_id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $was = $st->fetchColumn();
+        $was = ($was === null || $was === false) ? null : (int)$was;
         $st = $pdo->prepare('UPDATE schedule SET subject_name=?, day=?, start_time=?, end_time=?, room=?,
                                     instructor_id = CASE WHEN ?::boolean THEN ?::int ELSE instructor_id END
                               WHERE schedule_id=?');
         $st->execute([$name, $day, $start, $end, $room, $isAdmin ? 'true' : 'false', $owner, $id]);
+        if ($isAdmin) assign_audit($pdo, $id, $name, $was, $owner, (int)$me['user_id']);
+        $pdo->commit();
         json_ok(['schedule_id' => $id], 'Schedule updated');
     }
     $pdo->beginTransaction();

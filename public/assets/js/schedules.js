@@ -1,8 +1,11 @@
 /* Schedules (admin) / My Subjects (instructor): list, add/edit, delete, and the class list.
-   Instructors add subjects they handle and change only those (can_edit from the API). */
+   Instructors add subjects they handle and change only those (can_edit from the API).
+   Admins hand subjects to instructors from the list: the "Handled by" dropdown in a row,
+   or tick several and "Assign" (api/schedules/assign.php, all or nothing). */
 (function () {
   'use strict';
   var me = null, rows = [], students = [], instructors = [], editing = null, enrollFor = null;
+  var picked = {}, shown = [];   // admin: ticked schedule_ids; rows currently listed
   var dlg = document.getElementById('dlg'), form = document.getElementById('form');
   var eDlg = document.getElementById('enrollDlg'), eForm = document.getElementById('enrollForm');
 
@@ -27,6 +30,9 @@
         App.fillSelect(who, instructors, 'user_id', name, 'All instructors');
         who.insertAdjacentHTML('beforeend', '<option value="none">Not assigned</option>');
         App.fillSelect('instructor_id', instructors, 'user_id', name, 'Not assigned');
+        App.fillSelect('bulkTo', instructors, 'user_id', name, 'Not assigned');
+        document.getElementById('bulkBar').hidden = false;
+        document.getElementById('pickHead').hidden = false;
       });
     }
     document.getElementById('pageTitle').textContent = 'My Subjects';
@@ -44,13 +50,15 @@
         : who === 'none' ? s.instructor_id === null : String(s.instructor_id) === who);
       return (!day || s.day === day) && byWho;
     });
-    App.fillTable('body', list, [
+    shown = list;
+    var cols = [
       function (s) { return '<td>' + App.esc(s.schedule_id) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.subject_name) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.day) + '</td>'; },
       function (s) { return '<td>' + App.esc(App.fmtTime(s.start_time) + ' - ' + App.fmtTime(s.end_time)) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.room) + '</td>'; },
       function (s) {
+        if (isAdmin()) return '<td>' + handledBySelect(s) + '</td>';
         return '<td>' + (s.instructor_name ? App.esc(s.instructor_name) : '<span style="color:#888">Not assigned</span>') + '</td>';
       },
       function (s) { return '<td class="num">' + App.esc(s.enrolled_count || 0) + '</td>'; },
@@ -61,7 +69,47 @@
           '<button type="button" class="small" data-edit="' + id + '">Edit</button> ' +
           '<button type="button" class="small danger" data-del="' + id + '">Delete</button></td>';
       }
-    ], who === 'mine' ? 'You have no subjects yet. Use "Add subject" to add the ones you handle.' : 'No schedules found.');
+    ];
+    if (isAdmin()) cols.unshift(function (s) {
+      return '<td><input type="checkbox" data-pick="' + App.esc(s.schedule_id) + '"' + (picked[s.schedule_id] ? ' checked' : '') +
+        ' aria-label="Select ' + App.esc(s.subject_name) + '"></td>';
+    });
+    App.fillTable('body', list, cols,
+      who === 'mine' ? 'You have no subjects yet. Use "Add subject" to add the ones you handle.' : 'No schedules found.');
+    countPicked();
+  }
+
+  // ---- admin: hand subjects to an instructor
+  function handledBySelect(s) {
+    var cur = s.instructor_id === null ? '' : String(s.instructor_id);
+    var opts = '<option value="">Not assigned</option>' + instructors.map(function (u) {
+      var v = String(u.user_id);
+      return '<option value="' + App.esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + App.esc(u.instructor_name || u.username) + '</option>';
+    }).join('');
+    return '<select class="small" data-assign="' + App.esc(s.schedule_id) + '" aria-label="Handled by, ' + App.esc(s.subject_name) +
+      '" style="width:auto;padding:2px 4px">' + opts + '</select>';
+  }
+
+  function pickedIds() {
+    return Object.keys(picked).filter(function (k) { return picked[k]; }).map(function (k) { return parseInt(k, 10); });
+  }
+
+  function countPicked() {
+    if (!isAdmin()) return;
+    var n = pickedIds().length;
+    document.getElementById('pickCount').textContent = n;
+    var all = document.getElementById('pickAll');
+    var onShown = shown.filter(function (s) { return picked[s.schedule_id]; }).length;
+    all.checked = shown.length > 0 && onShown === shown.length;
+    all.indeterminate = onShown > 0 && onShown < shown.length;
+  }
+
+  // ids: schedule_ids; to: user_id or null (Not assigned). All or nothing on the server.
+  function assign(ids, to) {
+    return App.api('schedules/assign.php', { body: { schedule_ids: ids, instructor_id: to } }).then(function (res) {
+      App.showMsg('pageMsg', res.message || (res.ok ? 'Saved.' : 'Could not assign.'), res.ok ? 'ok' : 'error');
+      return load().then(function () { return res.ok; });
+    });
   }
 
   function find(id) { return rows.filter(function (s) { return String(s.schedule_id) === String(id); })[0]; }
@@ -134,6 +182,17 @@
     document.getElementById('enrollQ').value = '';
     document.getElementById('enrollList').innerHTML = 'Loading...';
     eDlg.showModal();
+    var pick = document.getElementById('enrollSec');
+    pick.innerHTML = '<option value="">Tick a section...</option>';
+    App.api('sections/list.php').then(function (r) {
+      (r.ok ? r.data : []).forEach(function (x) {
+        if (!x.student_count) return;
+        var o = document.createElement('option');
+        o.value = x.section_id;
+        o.textContent = x.section_name + ' (' + x.student_count + ' students)';
+        pick.appendChild(o);
+      });
+    });
     App.api('students/list.php').then(function (r) {
       students = r.ok ? r.data : [];
       document.getElementById('enrollList').innerHTML = '';
@@ -156,6 +215,19 @@
     if (e.key === 'Enter') e.preventDefault();   // a barcode scan ends with Enter: filter, do not save
   });
   document.getElementById('enrollList').addEventListener('change', countEnroll);
+  // Enroll a whole block (e.g. BSIT 2A): ticks every member of the section; nobody is unticked.
+  document.getElementById('enrollSec').addEventListener('change', function (e) {
+    var sec = e.target.value, n = 0;
+    if (!sec) return;
+    var inSec = {};
+    students.forEach(function (s) { if (String(s.section_id) === sec) inSec[s.student_id] = true; });
+    Array.prototype.forEach.call(eForm.querySelectorAll('input[name=st]'), function (c) {
+      if (inSec[c.value] && !c.checked) { c.checked = true; n++; }
+    });
+    App.showMsg('enrollMsg', 'Ticked ' + n + ' more student' + (n === 1 ? '' : 's') + ' from ' + e.target.selectedOptions[0].textContent.replace(/ \(.*$/, '') + '. Press Save enrollment to keep it.', 'ok');
+    e.target.value = '';
+    countEnroll();
+  });
   document.getElementById('enrollAll').addEventListener('click', function () {
     shownBoxes().forEach(function (c) { c.checked = true; }); countEnroll();
   });
@@ -169,6 +241,30 @@
   document.getElementById('addBtn').addEventListener('click', function () { open(null); });
   document.getElementById('fDay').addEventListener('change', render);
   document.getElementById('fWho').addEventListener('change', render);
+  document.getElementById('body').addEventListener('change', function (e) {
+    var t = e.target, id;
+    if ((id = t.getAttribute('data-pick'))) { picked[id] = t.checked; countPicked(); }
+    else if ((id = t.getAttribute('data-assign'))) {
+      t.disabled = true;   // load() redraws the row with the saved value, or the old one on failure
+      assign([parseInt(id, 10)], t.value ? parseInt(t.value, 10) : null);
+    }
+  });
+  document.getElementById('pickAll').addEventListener('change', function (e) {
+    shown.forEach(function (s) { picked[s.schedule_id] = e.target.checked; });
+    render();
+  });
+  document.getElementById('bulkBtn').addEventListener('click', function () {
+    var ids = pickedIds(), sel = document.getElementById('bulkTo');
+    if (!ids.length) { App.showMsg('pageMsg', 'Tick the subjects to assign first.'); return; }
+    var to = sel.value ? parseInt(sel.value, 10) : null;
+    var who = to === null ? 'Not assigned' : sel.options[sel.selectedIndex].text;
+    App.confirm('Set ' + ids.length + ' subject' + (ids.length === 1 ? '' : 's') + ' to "' + who + '"? ' +
+      'If any of them clashes with another class of that instructor, nothing is changed. ' +
+      'Instructors who already started a session of these subjects keep that session.').then(function (yes) {
+      if (!yes) return;
+      assign(ids, to).then(function (ok) { if (ok) { picked = {}; render(); } });
+    });
+  });
   document.getElementById('body').addEventListener('click', function (e) {
     var t = e.target, id;
     if ((id = t.getAttribute('data-edit'))) open(find(id));

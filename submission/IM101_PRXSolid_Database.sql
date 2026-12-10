@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS class_session     CASCADE;
 DROP TABLE IF EXISTS student_schedule  CASCADE;
 DROP TABLE IF EXISTS schedule          CASCADE;
 DROP TABLE IF EXISTS student           CASCADE;
+DROP TABLE IF EXISTS section           CASCADE;
 DROP TABLE IF EXISTS app_user          CASCADE;
 DROP TABLE IF EXISTS audit_log         CASCADE;
 
@@ -35,6 +36,21 @@ CREATE TABLE app_user (
 );
 
 -- ---------------------------------------------------------------------
+-- SECTION  (a block of students who take their subjects together, e.g.
+-- BSIT 2A; at most 45 students: trg_student_section_limit)
+-- ---------------------------------------------------------------------
+CREATE TABLE section (
+    section_id    SERIAL        PRIMARY KEY,
+    section_name  VARCHAR(30)   NOT NULL,                  -- program + year + letter, e.g. BSIT 2A
+    program       VARCHAR(10)   NOT NULL,                  -- e.g. BSIT
+    year_level    SMALLINT      NOT NULL,
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    CONSTRAINT uq_section_name    UNIQUE (section_name),
+    CONSTRAINT ck_section_program CHECK (program ~ '^[A-Z]{2,10}$'),
+    CONSTRAINT ck_section_year    CHECK (year_level BETWEEN 1 AND 5)
+);
+
+-- ---------------------------------------------------------------------
 -- STUDENT
 -- ---------------------------------------------------------------------
 CREATE TABLE student (
@@ -42,11 +58,15 @@ CREATE TABLE student (
     student_name  VARCHAR(100)  NOT NULL,
     rfid_uid      VARCHAR(50),                             -- NULL = no RFID card yet (checks in with the ID barcode)
     created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    section_id    INTEGER,                                 -- NULL = not in a section yet
     CONSTRAINT ck_student_id_positive CHECK (student_id > 0),
     CONSTRAINT uq_student_rfid_uid    UNIQUE (rfid_uid),   -- many NULLs allowed, each card only once
     CONSTRAINT ck_student_rfid_format CHECK (rfid_uid ~ '^[0-9A-F]{4,50}$'),
     -- an ID barcode scanned into the card field by mistake would look like a valid UID
-    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text)
+    CONSTRAINT ck_student_rfid_not_id CHECK (rfid_uid IS DISTINCT FROM student_id::text),
+    -- deleting a section keeps its students, now without a section
+    CONSTRAINT fk_student_section FOREIGN KEY (section_id) REFERENCES section(section_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- ---------------------------------------------------------------------
@@ -117,9 +137,9 @@ CREATE TABLE attendance (
     time_in        TIME,
     time_out       TIME,
     status         VARCHAR(20)  NOT NULL DEFAULT 'Present',
-    time_in_method VARCHAR(10),                             -- RFID card or ID barcode; NULL when absent
+    time_in_method VARCHAR(10),                             -- RFID card, ID barcode or typed ID; NULL when absent
     CONSTRAINT ck_attendance_status         CHECK (status IN ('Present', 'Late', 'Absent')),
-    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE')),
+    CONSTRAINT ck_attendance_method         CHECK (time_in_method IN ('RFID', 'BARCODE', 'MANUAL')),
     CONSTRAINT ck_attendance_method_time    CHECK ((time_in IS NULL) = (time_in_method IS NULL)),
     CONSTRAINT ck_attendance_out_after_in   CHECK (time_out IS NULL OR time_in IS NULL OR time_out >= time_in),
     CONSTRAINT ck_attendance_absent_no_time CHECK (status <> 'Absent' OR time_in IS NULL),
@@ -147,6 +167,7 @@ CREATE TABLE audit_log (
 -- already get unique B-tree indexes automatically.
 -- ---------------------------------------------------------------------
 CREATE INDEX student_name_index           ON student (student_name);
+CREATE INDEX student_section_index        ON student (section_id);
 CREATE INDEX attendance_date_index        ON attendance (date);
 CREATE INDEX attendance_status_index      ON attendance (status);
 CREATE INDEX attendance_timein_index      ON attendance (time_in);
@@ -269,14 +290,19 @@ $$;
 -- HELPER: fn_can_manage_session(user_id, session_id) -> BOOLEAN
 -- The one place for the ownership rule (a helper, not one of the 12
 -- graded objects).
---   Session owner = the instructor who started the class session
---   (class_session.instructor_id). Any instructor may start any class;
---   starting it makes them the owner.
---   * admin       -> may manage every session
---   * instructor  -> may manage only the sessions they own
---   * attendance rows belong to the owner of their session
--- The role is read from app_user on every call, so a demoted or deleted
--- user loses access at once. Unknown user or session -> FALSE.
+--   A session may be managed by:
+--   * an admin                 -> every session
+--   * the instructor who started it (class_session.instructor_id).
+--     Any instructor may start any class. They keep the session when
+--     the subject is later handed to someone else, because it is a
+--     record of who actually ran that class.
+--   * the instructor who handles the subject now (schedule.instructor_id),
+--     so a subject handed over by the admin comes with its open and past
+--     sessions: the new instructor can see and close them.
+--   Attendance rows belong to their session.
+-- The role and the subject's instructor are read on every call, so a
+-- demoted or deleted user, or a reassigned subject, changes access at once.
+-- Unknown user or session -> FALSE.
 -- Used by: txn_close_session, api/sessions/list.php,
 --          api/attendance/list.php, api/attendance/update.php
 --          (through require_session_access in includes/auth.php).
@@ -291,8 +317,11 @@ AS $$
         SELECT 1
           FROM app_user u
           JOIN class_session cs ON cs.session_id = p_session_id
+          JOIN schedule sch     ON sch.schedule_id = cs.schedule_id
          WHERE u.user_id = p_user_id
-           AND (u.role = 'admin' OR cs.instructor_id = u.user_id)
+           AND (u.role = 'admin'
+                OR cs.instructor_id = u.user_id
+                OR (u.role = 'instructor' AND sch.instructor_id = u.user_id))
     );
 $$;
 
@@ -338,7 +367,7 @@ $$;
 --   4. Status is set automatically: no time_in -> Absent,
 --      otherwise fn_is_late() decides Late or Present.
 --   5. time_in_method: NULL when absent, otherwise RFID unless the
---      kiosk said the student scanned the ID barcode.
+--      kiosk said the student scanned or typed the school ID.
 -- Fires from: txn_record_time_in (kiosk tap) and txn_close_session.
 -- =====================================================================
 CREATE OR REPLACE FUNCTION trg_fn_attendance_before_insert()
@@ -500,13 +529,62 @@ AFTER UPDATE ON student
 FOR EACH ROW
 EXECUTE FUNCTION trg_fn_student_after_update();
 
+-- ---- objects/triggers/trg_student_section_limit.sql
+-- =====================================================================
+-- HELPER TRIGGER: trg_student_section_limit
+-- (BEFORE INSERT OR UPDATE OF section_id ON student; a helper, not one
+-- of the 12 graded objects)
+-- Business rule: a section holds at most 45 students. Checked here, in
+-- the database, so it holds however a student is put in a section: the
+-- section maker (api/sections/make.php), the student form, or plain SQL.
+-- The section row is locked first, so two admins filling the same section
+-- at the same moment cannot together go past 45. Within one UPDATE of
+-- many students, each row sees the rows moved before it.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION trg_fn_student_section_limit()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    c_max   CONSTANT INTEGER := 45;
+    v_name  VARCHAR(30);
+    v_count INTEGER;
+BEGIN
+    IF NEW.section_id IS NULL
+       OR (TG_OP = 'UPDATE' AND NEW.section_id IS NOT DISTINCT FROM OLD.section_id) THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT section_name INTO v_name FROM section WHERE section_id = NEW.section_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN NEW;   -- fk_student_section reports the unknown section
+    END IF;
+
+    SELECT count(*) INTO v_count
+      FROM student
+     WHERE section_id = NEW.section_id
+       AND student_id <> NEW.student_id;
+    IF v_count >= c_max THEN
+        RAISE EXCEPTION 'Section % is full: it already has % students (at most %)', v_name, v_count, c_max
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_student_section_limit ON student;
+CREATE TRIGGER trg_student_section_limit
+    BEFORE INSERT OR UPDATE OF section_id ON student
+    FOR EACH ROW EXECUTE FUNCTION trg_fn_student_section_limit();
+
 -- ---- objects/transactions/txn_close_session.sql
 -- =====================================================================
 -- TRANSACTION 3: txn_close_session
 -- CC105 Transaction Map: CLASS SESSION MANAGEMENT (end of class).
 -- All or nothing:
 --   1. Lock the session row and check it is open and that the user may
---      manage it (fn_can_manage_session: its instructor or an admin)
+--      manage it (fn_can_manage_session: the instructor who started it,
+--      the instructor who handles the subject now, or an admin)
 --   2. INSERT an 'Absent' attendance row for every enrolled student who
 --      never tapped
 --   3. UPDATE time_out = class end time for students who forgot to tap out
@@ -606,9 +684,9 @@ $$;
 --   2. INSERT an audit_log row for the tap
 -- If the student is not enrolled or the session is closed, the trigger
 -- raises an error and BOTH inserts are rolled back.
--- p_method: 'RFID' (card tap) or 'BARCODE' (ID card barcode scan); it is
--- stored in attendance.time_in_method so instructors can see who did not
--- use a card.
+-- p_method: 'RFID' (card tap), 'BARCODE' (ID card barcode scan) or
+-- 'MANUAL' (ID number typed at the kiosk); it is stored in
+-- attendance.time_in_method so instructors can see who did not use a card.
 -- Called from: sp_process_rfid_tap (kiosk tap / ID scan).
 -- Demo rollback (SQL editor):
 --   CALL txn_record_time_in(<student not in class>, <session>, 'RFID', NULL);
@@ -637,7 +715,9 @@ BEGIN
         VALUES ('attendance', 'TIME_IN',
                 format('Student %s timed in at %s for session %s (%s, %s)',
                        p_student_id, v_time_in, p_session_id, v_status,
-                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode' ELSE 'RFID card' END));
+                       CASE v_method WHEN 'BARCODE' THEN 'ID barcode'
+                                     WHEN 'MANUAL'  THEN 'typed ID'
+                                     ELSE 'RFID card' END));
     EXCEPTION
         WHEN unique_violation THEN
             v_error := 'Student already has attendance for this session';
@@ -802,6 +882,8 @@ $$;
 --   * p_method 'BARCODE':           p_credential is the student ID number
 --                                    scanned from the ID card barcode,
 --                                    looked up in student.student_id
+--   * p_method 'MANUAL':            same as BARCODE, but the student typed
+--                                    the ID number at the kiosk
 --     The caller always says which one it sent. An 8-digit ID number is
 --     also a valid hex UID, so the value alone cannot tell them apart.
 --   * unknown card / ID       -> logged in audit_log, rejected
@@ -840,15 +922,16 @@ DECLARE
     v_status     VARCHAR(20);
     v_txn        TEXT;
 BEGIN
-    IF v_method = 'BARCODE' THEN
-        -- ID card barcode = student ID number (at most 9 digits fit in INTEGER safely)
+    IF v_method IN ('BARCODE', 'MANUAL') THEN
+        -- ID card barcode / typed ID = student ID number (at most 9 digits fit in INTEGER safely)
         IF v_digits ~ '^[0-9]{1,9}$' THEN
             SELECT student_id, student_name INTO v_student_id, v_name
               FROM student WHERE student_id = v_digits::INTEGER;
         END IF;
         IF v_student_id IS NULL THEN
             INSERT INTO audit_log (table_name, action, details)
-            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was scanned', left(v_digits, 20)));
+            VALUES ('student', 'UNKNOWN_ID', format('Unregistered ID %s was %s', left(v_digits, 20),
+                    CASE v_method WHEN 'MANUAL' THEN 'typed' ELSE 'scanned' END));
             p_result := json_build_object('ok', false, 'action', 'UNKNOWN',
                         'message', format('ID %s is not registered', left(v_digits, 20)));
             RETURN;
@@ -866,7 +949,7 @@ BEGIN
         END IF;
     ELSE
         p_result := json_build_object('ok', false, 'action', 'ERROR',
-                    'message', 'Check-in method must be RFID or BARCODE');
+                    'message', 'Check-in method must be RFID, BARCODE or MANUAL');
         RETURN;
     END IF;
 
@@ -1059,6 +1142,7 @@ $$;
 -- =====================================================================
 -- Sample data (at least 10 rows in every main table)
 -- Passwords: admins = admin123, instructors = instructor123 (bcrypt)
+-- itinstructor (user 11) is the IT demo instructor: handles all 11 subjects
 -- =====================================================================
 SET TIME ZONE 'Asia/Manila';
 
@@ -1072,7 +1156,8 @@ INSERT INTO app_user (username, password, role, instructor_name) VALUES
 ('lmendoza',  '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Liza M. Mendoza'),
 ('fvillanueva','$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Felix R. Villanueva'),
 ('cbautista', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Carmela S. Bautista'),
-('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz');
+('edelacruz', '$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'Eduardo T. Dela Cruz'),
+('itinstructor','$2y$12$E29WhzKp5Mpp22iGm4d7eumIxoglcLYvRbZNeStnARGDU6ilJCgL.', 'instructor', 'IT Instructor');
 
 INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59842517, 'Dhruv Jae E. Guboc',            'A1B2C3D4'),
@@ -1088,19 +1173,23 @@ INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 (59840107, 'Gwyneth Anne L. Flores',       '4E5F6071'),
 (59840108, 'Harold James B. Morales',      '5F607182');
 
--- instructor_id = the instructor who handles the subject (users 3-10 above)
+-- the 12 sample students form one block, BSIT 2A (at most 45 per section)
+INSERT INTO section (section_name, program, year_level) VALUES ('BSIT 2A', 'BSIT', 2);
+UPDATE student SET section_id = (SELECT section_id FROM section WHERE section_name = 'BSIT 2A');
+
+-- instructor_id = the instructor who handles the subject: the IT demo instructor (user 11)
 INSERT INTO schedule (subject_name, day, start_time, end_time, room, instructor_id) VALUES
-('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 3),
-('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     4),
-('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     5),
-('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     5),
-('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  6),
-('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     7),
-('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 8),
-('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      8),
-('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 9),
-('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 10),
-('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     3);
+('CC105 Information Management',          'Monday',    '08:00', '09:30', 'Room 301', 11),
+('IM101 Advanced Database Systems',       'Monday',    '10:00', '11:30', 'CL-2',     11),
+('IT211 Data Structures and Algorithms',  'Tuesday',   '08:00', '09:30', 'CL-1',     11),
+('IT212 Object-Oriented Programming',     'Tuesday',   '13:00', '14:30', 'CL-3',     11),
+('NET201 Networking 1',                   'Wednesday', '08:00', '09:30', 'Net Lab',  11),
+('WEB201 Web Systems and Technologies',   'Wednesday', '13:00', '14:30', 'CL-2',     11),
+('GE105 Purposive Communication',         'Thursday',  '09:00', '10:30', 'Room 204', 11),
+('PE3 Physical Education 3',              'Thursday',  '15:00', '17:00', 'Gym',      11),
+('IT213 Discrete Mathematics',            'Friday',    '08:00', '09:30', 'Room 305', 11),
+('RE103 Christian Morality',              'Friday',    '10:00', '11:30', 'Room 210', 11),
+('IT214 Human Computer Interaction',      'Saturday',  '08:00', '11:00', 'CL-4',     11);
 
 -- every student takes schedules 1-10; the first six also take schedule 11
 INSERT INTO student_schedule (student_id, schedule_id)
@@ -1148,5 +1237,6 @@ UPDATE class_session SET status = 'closed';
 INSERT INTO audit_log (table_name, action, details) VALUES
 ('app_user', 'SEED', 'Initial users loaded'),
 ('student',  'SEED', 'Initial students loaded'),
+('section',  'SEED', 'Section BSIT 2A loaded with the 12 sample students'),
 ('schedule', 'SEED', 'Initial schedules loaded'),
 ('class_session', 'SEED', 'Past sessions loaded and closed');

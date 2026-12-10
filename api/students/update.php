@@ -2,20 +2,48 @@
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
-// POST {student_id, student_name, rfid_uid?, schedule_ids[]?} -> UPDATE (fires trg_student_after_update)
+// POST {student_id, student_name, rfid_uid?, schedule_ids[]?, section_id?} -> UPDATE (fires trg_student_after_update)
 // Empty rfid_uid removes the card (lost card); a UID given later assigns one.
+// section_id, when sent: the student's section (null = none). A full section (45) is
+// refused by trg_student_section_limit; a move is logged in audit_log.
 require_method('POST');
 require_role('admin');
 $id   = int_in('student_id');
 $name = str_in('student_name', 100);
 $uid  = rfid_uid_in($id);
 $sched = input()['schedule_ids'] ?? null;
+$setSection = array_key_exists('section_id', input());
+$section = $setSection ? int_in('section_id', false) : null;
 $pdo = db();
+if ($section !== null) {
+    $st = $pdo->prepare('SELECT 1 FROM section WHERE section_id = ?');
+    $st->execute([$section]);
+    if (!$st->fetchColumn()) json_err('Section not found', 404);
+}
 try {
     $pdo->beginTransaction();
     $st = $pdo->prepare('UPDATE student SET student_name = ?, rfid_uid = ? WHERE student_id = ?');
     $st->execute([$name, $uid, $id]);
     if ($st->rowCount() === 0) { $pdo->rollBack(); json_err('Student not found', 404); }
+    if ($setSection) {
+        $st = $pdo->prepare('SELECT sec.section_name FROM student s LEFT JOIN section sec ON sec.section_id = s.section_id
+                              WHERE s.student_id = ?');
+        $st->execute([$id]);
+        $was = $st->fetchColumn();
+        $st = $pdo->prepare('UPDATE student SET section_id = ?::int WHERE student_id = ? AND section_id IS DISTINCT FROM ?::int');
+        $st->execute([$section, $id, $section]);
+        if ($st->rowCount() > 0) {
+            $now = null;
+            if ($section !== null) {
+                $q = $pdo->prepare('SELECT section_name FROM section WHERE section_id = ?');
+                $q->execute([$section]);
+                $now = $q->fetchColumn();
+            }
+            $pdo->prepare("INSERT INTO audit_log (table_name, action, details) VALUES ('student', 'SECTION_CHANGED', ?)")
+                ->execute([mb_substr("Student $id moved from " . ($was ?: '(no section)') . ' to ' . ($now ?: '(no section)')
+                                     . ' by user ' . current_user()['user_id'], 0, 255)]);
+        }
+    }
     if (is_array($sched)) {
         $pdo->prepare('DELETE FROM student_schedule WHERE student_id = ?')->execute([$id]);
         $ins = $pdo->prepare('INSERT INTO student_schedule (student_id, schedule_id) VALUES (?, ?)');

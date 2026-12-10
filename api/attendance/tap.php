@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/kiosk.php';
 // POST {rfid_uid, session_id?, kiosk_token | device_key}                  card tap (kiosk / ESP32)
 // POST {method: "BARCODE", student_id, session_id?, kiosk_token}          ID card barcode scan
+// POST {method: "MANUAL",  student_id, session_id?, kiosk_token}          ID number typed at the kiosk
 //   -> CALL sp_process_rfid_tap(credential, session_id, method)
 // No staff login (the kiosk is a shared device), but the tap must come from an activated
 // kiosk (kiosk_token) or the ESP32 reader (device_key): see includes/kiosk.php.
@@ -29,10 +30,18 @@ if ($method === 'BARCODE') {
     if (!preg_match('/^[0-9]{1,9}$/', $credential)) {
         json_err('That barcode is not a student ID number. Please scan again.', 200, ['action' => 'UNKNOWN']);
     }
+} elseif ($method === 'MANUAL') {
+    if (!kiosk_manual_enabled()) {
+        json_err('Typing your school ID is turned off. Please tap your RFID card.', 403, ['action' => 'MANUAL_OFF']);
+    }
+    $credential = preg_replace('/[\s-]/', '', str_in('student_id', 50));   // 5984-2517 is fine, 5984x2517 is not
+    if (!preg_match('/^[0-9]{1,9}$/', $credential)) {
+        json_err('Type only the digits of your school ID number.', 200, ['action' => 'UNKNOWN']);
+    }
 } elseif ($method === 'RFID') {
     $credential = str_in('rfid_uid', 50);
 } else {
-    json_err('method must be RFID or BARCODE');
+    json_err('method must be RFID, BARCODE or MANUAL');
 }
 $session = int_in('session_id', false);   // optional: kiosk set to one classroom session
 try {

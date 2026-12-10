@@ -3,7 +3,8 @@
 -- CC105 Transaction Map: CLASS SESSION MANAGEMENT (end of class).
 -- All or nothing:
 --   1. Lock the session row and check it is open and that the user may
---      manage it (fn_can_manage_session: its instructor or an admin)
+--      manage it (fn_can_manage_session: the instructor who started it,
+--      the instructor who handles the subject now, or an admin)
 --   2. INSERT an 'Absent' attendance row for every enrolled student who
 --      never tapped
 --   3. UPDATE time_out = class end time for students who forgot to tap out

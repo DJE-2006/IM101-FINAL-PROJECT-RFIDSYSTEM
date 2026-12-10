@@ -1,10 +1,12 @@
 <?php
 /* RFID tap station. A USB RFID reader acts as a keyboard: it types the card UID and presses Enter.
    A USB barcode scanner does the same with the student ID printed on the school ID card, so the
-   student first presses "Scan school ID" to say which one is coming (the two can look alike). */
+   student first presses "Scan school ID" to say which one is coming (the two can look alike).
+   "Type your school ID" lets a student key in the ID number by hand. */
 require_once __DIR__ . '/../includes/db.php';      // loads includes/config.php (no connection made)
 require_once __DIR__ . '/../includes/kiosk.php';
 $barcode = kiosk_barcode_enabled();
+$manual  = kiosk_manual_enabled();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,9 +37,14 @@ $barcode = kiosk_barcode_enabled();
       <label for="uid" id="uidLabel" class="visually-hidden" style="position:absolute;left:-9999px">RFID card UID</label>
       <input id="uid" name="uid" maxlength="50" autofocus placeholder="Waiting for card...">
     </form>
-<?php if ($barcode): ?>
+<?php if ($barcode || $manual): ?>
     <div class="mode-switch">
-      <button type="button" id="modeBtn" aria-pressed="false">No card? Scan your school ID</button>
+<?php if ($barcode): ?>
+      <button type="button" id="modeBtn" data-mode="BARCODE" aria-pressed="false">No card? Scan your school ID</button>
+<?php endif; ?>
+<?php if ($manual): ?>
+      <button type="button" id="manualBtn" data-mode="MANUAL" aria-pressed="false">Type your school ID</button>
+<?php endif; ?>
     </div>
 <?php endif; ?>
     <div class="hint" id="tapHint">First tap records time in. The next tap records time out. If no reader is attached, type the UID and press Enter.</div>
