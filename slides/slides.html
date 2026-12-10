@@ -106,8 +106,8 @@
     <div class="n"><b>PostgreSQL</b>Supabase (cloud)</div>
   </div>
   <div class="cols3">
-    <div class="box"><h2>Students</h2><ul><li>Tap card to time in and time out</li><li>Status is set automatically: Present, Late (&gt;15 min) or Absent</li></ul></div>
-    <div class="box"><h2>Instructors</h2><ul><li>Start and close class sessions</li><li>Watch attendance live, correct a record</li><li>Attendance report</li></ul></div>
+    <div class="box"><h2>Students</h2><ul><li>Tap card to time in and time out</li><li>No card yet? Scan the barcode on the school ID</li><li>Status is set automatically: Present, Late (&gt;15 min) or Absent</li></ul></div>
+    <div class="box"><h2>Instructors</h2><ul><li>Add their own subjects and class lists</li><li>Start a class or an exam, close attendance</li><li>Watch attendance live, correct a record; reports</li></ul></div>
     <div class="box"><h2>Administrator</h2><ul><li>Full CRUD: students and cards, schedules and enrollment, user accounts</li><li>Reports and activity log</li></ul></div>
   </div>
   <p style="font-size:17px;margin-top:18px;color:#5a6472">Why Supabase: a free managed PostgreSQL database, so there is no server to buy or maintain. PostgreSQL is allowed by the project rules.</p>
@@ -118,7 +118,7 @@
 <section class="slide" style="padding-top:40px"><div class="bar"></div>
   <div class="kicker">ERD walkthrough <span class="time">3 min</span></div>
   <img src="img/erd.png" alt="Final ERD" style="height:575px;display:block;margin:0 auto;border:1px solid #d0d4da">
-  <div class="foot"><span>7 tables &middot; 3NF &middot; crow's-foot notation &middot; student M:N schedule through STUDENT_SCHEDULE</span><span>4</span></div>
+  <div class="foot"><span>8 tables &middot; 3NF &middot; crow's-foot notation &middot; student M:N schedule through STUDENT_SCHEDULE &middot; section 1:N student (max 45)</span><span>4</span></div>
 </section>
 
 <!-- 5. Changes -->
@@ -135,6 +135,9 @@
     <tr><td>6</td><td>-</td><td>New table <code>audit_log</code></td><td>The "activity logs" promised in CC105 Security Risks</td></tr>
     <tr><td>7</td><td>-</td><td>UNIQUE (student_id, session_id), UNIQUE (schedule_id, session_date)</td><td>One record per student per class; one class meeting per day</td></tr>
     <tr><td>8</td><td>Index on User.instructor_id</td><td>Dropped</td><td>Column removed in change 3</td></tr>
+    <tr><td>9</td><td>-</td><td><code>schedule.instructor_id</code> (SET NULL)</td><td>Instructors manage the subjects they handle</td></tr>
+    <tr><td>10</td><td>-</td><td>Exam columns on <code>class_session</code></td><td>An exam can have its own name, time and room</td></tr>
+    <tr><td>11</td><td>-</td><td><code>rfid_uid</code> optional; <code>attendance.time_in_method</code></td><td>No card yet: check in with the ID barcode, marked "ID scan"</td></tr>
   </table>
   <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>5</span></div>
 </section>
@@ -147,12 +150,13 @@
     <div>
       <h2>Referential integrity (CC105 2.5)</h2>
       <table>
-        <tr><th>Parent &rarr; child</th><th>Rule</th></tr>
+        <tr><th>Parent &rarr; child</th><th>ON DELETE</th></tr>
         <tr><td>student &rarr; attendance</td><td>CASCADE</td></tr>
         <tr><td>student &rarr; student_schedule</td><td>CASCADE</td></tr>
         <tr><td>schedule &rarr; student_schedule</td><td>CASCADE</td></tr>
         <tr><td>schedule &rarr; class_session</td><td>RESTRICT</td></tr>
         <tr><td>app_user &rarr; class_session</td><td>RESTRICT</td></tr>
+        <tr><td>app_user &rarr; schedule</td><td>SET NULL</td></tr>
         <tr><td>class_session &rarr; attendance</td><td>RESTRICT</td></tr>
       </table>
     </div>
@@ -160,13 +164,13 @@
       <h2>Other constraints</h2>
       <ul style="font-size:18px">
         <li>UNIQUE username, RFID UID</li>
-        <li>CHECK: role, day, status values; end time after start time; time-out not before time-in; Absent has no time-in; RFID UID is hex</li>
-        <li>DEFAULTs: role = instructor, status = Present / open, dates = today</li>
+        <li>CHECK: role, day, status values; end time after start time; time-out not before time-in; Absent has no time-in; RFID UID is hex and not the student ID; exam fields only on an exam</li>
+        <li>DEFAULTs: role = instructor, room = TBA, status = Present / open, type = class, dates = today</li>
       </ul>
       <h2 style="margin-top:14px">Indexes</h2>
       <ul style="font-size:18px">
         <li>Unique B-tree index on every primary key</li>
-        <li>16 non-key indexes from CC105, e.g. student_name, attendance status / time_in, schedule day, session_date</li>
+        <li>18 non-key indexes, e.g. student_name, attendance status / time_in, schedule day, session_date (29 in all)</li>
       </ul>
     </div>
   </div>
@@ -182,12 +186,12 @@
       <table>
         <tr><th>#</th><th>Step</th></tr>
         <tr><td>1</td><td>Log in as <b>admin</b>; wrong password first (validation)</td></tr>
-        <tr><td>2</td><td>Students: register a student with a new card, enroll in classes</td></tr>
+        <tr><td>2</td><td>Students: register a student (card optional), add students to a class</td></tr>
         <tr><td>3</td><td>Edit, search and delete records (CRUD)</td></tr>
-        <tr><td>4</td><td>Log in as instructor <b>mreyes</b>, start today's class</td></tr>
-        <tr><td>5</td><td>Kiosk: tap cards &rarr; Present / Late; tap again &rarr; time-out</td></tr>
+        <tr><td>4</td><td>Log in as instructor <b>mreyes</b>, start today's class (or an exam)</td></tr>
+        <tr><td>5</td><td>Kiosk: tap cards &rarr; Present / Late; scan an ID; tap again &rarr; time-out</td></tr>
         <tr><td>6</td><td>Attendance screen updates live</td></tr>
-        <tr><td>7</td><td>Close session &rarr; non-tappers become Absent</td></tr>
+        <tr><td>7</td><td>Close attendance &rarr; non-tappers become Absent</td></tr>
         <tr><td>8</td><td>Reports: rate per student, at-risk flag, CSV / print</td></tr>
       </table>
     </div>
@@ -243,10 +247,10 @@
   <div class="kicker">Database objects &middot; Stored procedures</div>
   <h1>3 stored procedures</h1>
   <div class="cols3">
-    <div class="box"><h2>sp_start_session(schedule_id, instructor_id)</h2>
-      <ul><li>User must be an instructor or admin</li><li>Schedule must exist and have enrolled students</li><li>Only one session per class per day; a closed one cannot reopen</li><li>Returns session id + message</li></ul></div>
-    <div class="box"><h2>sp_process_rfid_tap(rfid_uid, session_id)</h2>
-      <ul><li>Unknown card &rarr; logged and rejected</li><li>First tap &rarr; <b>CALL txn_record_time_in</b></li><li>Tap within 1 minute &rarr; ignored</li><li>Later tap &rarr; time-out</li></ul></div>
+    <div class="box"><h2>sp_start_session(schedule_id, instructor_id, &hellip;exam)</h2>
+      <ul><li>User must be an instructor or admin</li><li>Schedule must exist and have enrolled students</li><li>Only one session per class per day; a closed one cannot reopen</li><li>Exam: needs a name; own time and room optional</li></ul></div>
+    <div class="box"><h2>sp_process_rfid_tap(credential, session_id, method)</h2>
+      <ul><li>Card UID (RFID) or ID number (BARCODE)</li><li>Unknown card or ID &rarr; logged and rejected</li><li>First tap &rarr; <b>CALL txn_record_time_in</b></li><li>Tap within 1 minute &rarr; ignored</li><li>Later tap &rarr; time-out</li></ul></div>
     <div class="box"><h2>sp_attendance_report(schedule_id, from, to)</h2>
       <ul><li>Validates schedule and date range</li><li>Opens a cursor: present, late, absent, minutes late per student</li><li>Rate from fn_attendance_rate; below 80% flagged</li></ul></div>
   </div>
@@ -259,7 +263,7 @@
   <h1>3 triggers: rules enforced automatically</h1>
   <div class="cols3">
     <div class="box"><h2>trg_attendance_before_insert</h2><p><b>BEFORE INSERT</b> on attendance</p>
-      <ul><li>Session must exist and be open</li><li>Student must be enrolled in that class</li><li>Date copied from the session</li><li>Status: no time-in = Absent, else fn_is_late decides Present / Late</li></ul></div>
+      <ul><li>Session must exist and be open</li><li>Student must be enrolled in that class</li><li>Date copied from the session</li><li>Status: no time-in = Absent, else fn_is_late decides Present / Late</li><li>Records RFID or BARCODE</li></ul></div>
     <div class="box"><h2>trg_attendance_before_update</h2><p><b>BEFORE UPDATE</b> on attendance</p>
       <ul><li>Date and session cannot change</li><li>Recorded time-out cannot be overwritten</li><li>Time-out not before time-in</li><li>Absent clears times; new time-in recomputes status</li></ul></div>
     <div class="box"><h2>trg_student_after_update</h2><p><b>AFTER UPDATE</b> on student</p>
@@ -275,9 +279,9 @@
   <div class="cols">
     <div>
       <div class="box" style="margin-bottom:14px"><h2>fn_minutes_late(start_time, time_in) &rarr; INTEGER</h2>
-        <p>Minutes after class start; 0 if on time or absent. Attendance screen "Minutes late" column and kiosk result.</p></div>
+        <p>Minutes after the class start (or the exam's own start); 0 if on time, early or absent. "Minutes late" column and kiosk result.</p></div>
       <div class="box" style="margin-bottom:14px"><h2>fn_is_late(session_id, time_in, grace = 15) &rarr; BOOLEAN</h2>
-        <p>Late when the tap is more than 15 minutes after the start time. Used by both attendance triggers.</p></div>
+        <p>Late when the tap is more than 15 minutes after the start time, or the exam start on an exam day. Used by both attendance triggers.</p></div>
       <div class="box"><h2>fn_attendance_rate(student, schedule, from, to) &rarr; NUMERIC</h2>
         <p>(Present + Late) / closed sessions &times; 100. Report "Attendance rate" and at-risk flag.</p></div>
     </div>
