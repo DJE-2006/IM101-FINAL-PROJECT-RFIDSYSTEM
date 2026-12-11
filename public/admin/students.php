@@ -45,7 +45,7 @@ require __DIR__ . '/../partials/header.php';
     <div class="dlg-body">
       <div id="secMsg" class="msg" role="alert"></div>
       <div class="row">
-        <div class="field"><label for="secProgram">Program</label><input id="secProgram" maxlength="10" value="BSIT" autocomplete="off" style="text-transform:uppercase"></div>
+        <div class="field"><label for="secProgram">Program</label><select id="secProgram"></select></div>
         <div class="field"><label for="secYear">Year level</label><select id="secYear"><option value="1">1st year</option><option value="2" selected>2nd year</option><option value="3">3rd year</option><option value="4">4th year</option><option value="5">5th year</option></select></div>
       </div>
       <div class="field"><label>Sections to be made</label><div class="checklist" id="secPlan" style="max-height:220px"></div>
@@ -77,9 +77,14 @@ require __DIR__ . '/../partials/header.php';
         <input id="student_name" name="student_name" required maxlength="100" placeholder="Last name, First name M.">
       </div>
       <div class="field" id="secField">
-        <label for="section_id">Section</label>
-        <select id="section_id" name="section_id"></select>
-        <div class="hint">At most 45 students per section; a full section is refused.</div>
+        <label for="stuYear">Section <span style="font-weight:normal">(optional)</span></label>
+        <div class="row" style="grid-template-columns:1fr 1fr 1fr">
+          <select id="stuProg" aria-label="Program"></select>
+          <select id="stuYear" aria-label="Year level"></select>
+          <select id="stuLetter" aria-label="Section letter"></select>
+        </div>
+        <div class="hint">Pick the year and the section letter: 1st year + A = section 1A. Each letter shows how many students it has
+          (at most 45; a full section cannot be picked). A section marked "new" is made when you save. Year "No section" = none.</div>
       </div>
       <div class="field" id="schedField">
         <label>Enroll in schedules</label>

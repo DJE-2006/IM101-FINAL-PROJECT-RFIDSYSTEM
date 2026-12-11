@@ -194,7 +194,7 @@
     var watchdog = setTimeout(function () {
       finish({ ok: false, message: 'The server took too long. Please tap again.' });
     }, TAP_TIMEOUT);
-    App.api('attendance/tap.php', { body: body, allow401: true }).then(finish);
+    App.api('attendance/tap.php', { body: body, allow401: true, noCsrf: true }) // the kiosk token is the proof here.then(finish);
 
     function handle(res) {
       var d = res.data || {};

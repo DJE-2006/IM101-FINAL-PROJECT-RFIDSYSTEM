@@ -20,8 +20,7 @@ if ($exam) {
     }
 }
 try {
-    $st = db()->prepare('CALL sp_start_session(?, ?, NULL, NULL, ?, ?::time, ?::time, ?)');
-    $st->execute([$sid, $me['user_id'], $label, $xStart, $xEnd, $xRoom]);
-    $r = $st->fetch();
+    $r = db_call('CALL sp_start_session(?, ?, @p_session_id, @p_message, ?, ?, ?, ?)',
+                 [$sid, $me['user_id'], $label, $xStart, $xEnd, $xRoom]);
 } catch (PDOException $e) { json_err(db_error($e), 422); }
 json_ok(['session_id' => (int)$r['p_session_id'], 'message' => $r['p_message']], $r['p_message']);

@@ -1,7 +1,7 @@
 # Slides outline (export to IM101_PRXSolid_Slides.pdf)
 1. Title and members
 2. Client and problem
-3. Proposed system: RFID card or ID barcode, kiosk, web app, PostgreSQL
+3. Proposed system: RFID card or ID barcode, kiosk, web app, MySQL (MariaDB) on XAMPP
 4. ERD
 5. Changes from the CC105 design
 6. Keys, integrity constraints and indexes

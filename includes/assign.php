@@ -36,15 +36,15 @@ function assign_audit(PDO $pdo, int $scheduleId, string $subject, ?int $old, ?in
 function assign_subjects(PDO $pdo, array $ids, ?int $instructorId, int $by): array
 {
     $ids = array_values(array_unique(array_map('intval', $ids)));
-    $arr = '{' . implode(',', $ids) . '}';
+    $in = db_in($ids);
     $pdo->beginTransaction();
     try {
         if ($instructorId !== null) {
             $pdo->prepare('SELECT 1 FROM app_user WHERE user_id = ? FOR UPDATE')->execute([$instructorId]);
         }
-        $st = $pdo->prepare('SELECT schedule_id, subject_name, instructor_id FROM schedule
-                              WHERE schedule_id = ANY(?::int[]) ORDER BY schedule_id FOR UPDATE');
-        $st->execute([$arr]);
+        $st = $pdo->prepare("SELECT schedule_id, subject_name, instructor_id FROM schedule
+                              WHERE schedule_id IN ($in) ORDER BY schedule_id FOR UPDATE");
+        $st->execute(db_ids($ids));
         $rows = $st->fetchAll();
         if (count($rows) !== count($ids)) {
             $missing = array_diff($ids, array_map(fn($r) => (int)$r['schedule_id'], $rows));
@@ -55,18 +55,19 @@ function assign_subjects(PDO $pdo, array $ids, ?int $instructorId, int $by): arr
             // A picked subject overlaps one the instructor already handles (not being
             // reassigned here), or two picked subjects overlap each other.
             $st = $pdo->prepare("SELECT b.subject_name AS a, o.subject_name AS b, b.day,
-                                        to_char(b.start_time,'HH24:MI') || '-' || to_char(b.end_time,'HH24:MI') AS at,
-                                        to_char(o.start_time,'HH24:MI') || '-' || to_char(o.end_time,'HH24:MI') AS bt,
-                                        o.schedule_id = ANY(?::int[]) AS both_picked
+                                        CONCAT(TIME_FORMAT(b.start_time,'%H:%i'), '-', TIME_FORMAT(b.end_time,'%H:%i')) AS at,
+                                        CONCAT(TIME_FORMAT(o.start_time,'%H:%i'), '-', TIME_FORMAT(o.end_time,'%H:%i')) AS bt,
+                                        o.schedule_id IN ($in) AS both_picked
                                    FROM schedule b
                                    JOIN schedule o ON o.day = b.day
                                                   AND o.start_time < b.end_time AND o.end_time > b.start_time
                                                   AND o.schedule_id <> b.schedule_id
-                                  WHERE b.schedule_id = ANY(?::int[])
-                                    AND ((o.instructor_id = ? AND o.schedule_id <> ALL(?::int[]))
-                                         OR (o.schedule_id = ANY(?::int[]) AND o.schedule_id > b.schedule_id))
+                                  WHERE b.schedule_id IN ($in)
+                                    AND ((o.instructor_id = ? AND o.schedule_id NOT IN ($in))
+                                         OR (o.schedule_id IN ($in) AND o.schedule_id > b.schedule_id))
                                   ORDER BY b.schedule_id, o.schedule_id LIMIT 1");
-            $st->execute([$arr, $arr, $instructorId, $arr, $arr]);
+            $v = db_ids($ids);
+            $st->execute(array_merge($v, $v, [$instructorId], $v, $v));
             if ($c = $st->fetch()) {
                 $how = in_array($c['both_picked'], [true, 't', 1, '1'], true)
                     ? 'both are picked' : 'the instructor already has the second one';
@@ -74,7 +75,7 @@ function assign_subjects(PDO $pdo, array $ids, ?int $instructorId, int $by): arr
             }
         }
 
-        $upd = $pdo->prepare('UPDATE schedule SET instructor_id = ?::int WHERE schedule_id = ?');
+        $upd = $pdo->prepare('UPDATE schedule SET instructor_id = ? WHERE schedule_id = ?');
         $changed = 0;
         foreach ($rows as $r) {
             $old = $r['instructor_id'] === null ? null : (int)$r['instructor_id'];

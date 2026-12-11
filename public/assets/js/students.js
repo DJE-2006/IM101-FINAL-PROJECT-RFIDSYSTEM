@@ -7,7 +7,8 @@
   var dlg = document.getElementById('dlg'), form = document.getElementById('form');
 
   function load() {
-    return Promise.all([App.api('students/list.php'), App.api('schedules/list.php'), App.api('sections/list.php')]).then(function (r) {
+    return Promise.all([App.api('students/list.php'), App.api('schedules/list.php'), App.api('sections/list.php'),
+                        App.api('catalog/list.php')]).then(function (r) {
       if (!r[0].ok) { App.showMsg('pageMsg', r[0].message || 'Could not load students.'); students = []; }
       else students = r[0].data;
       var exists = {};
@@ -20,6 +21,8 @@
       App.fillSelect('fSched', scheduleRows, 'schedule_id', App.scheduleLabel, 'All schedules');
       document.getElementById('fSched').value = keep;
       sections = r[2].ok ? r[2].data : [];
+      courses = r[3].ok ? r[3].data.courses : [];
+      fillPrograms(document.getElementById('secProgram'), document.getElementById('secProgram').value || PROGRAM);
       var fSec = document.getElementById('fSec'), keepSec = wantSec || fSec.value;
       wantSec = '';
       fSec.innerHTML = '<option value="">All sections</option><option value="none">No section</option>' + sectionOptions();
@@ -28,6 +31,58 @@
       render();
     });
   }
+
+  // Section on the student form: program + year + letter dropdowns (BSIT, 1st year, A = BSIT 1A),
+  // sent as "BSIT 1A" (api/students/create.php and update.php make a new section when needed).
+  // PROGRAM must match SECTION_PROGRAM in includes/sections.php.
+  var PROGRAM = 'BSIT', SECTION_MAX = 45, LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  var YEARS = ['1st year', '2nd year', '3rd year', '4th year', '5th year'];
+  var courses = [];   // catalog courses (api/catalog/list.php): the programs a section can have
+  // Program options: every catalog course code (the full name shows on hover).
+  function fillPrograms(selEl, want) {
+    var list = courses.length ? courses : [{ course_code: PROGRAM, course_name: '' }];
+    selEl.innerHTML = list.map(function (c) {
+      return '<option value="' + App.esc(c.course_code) + '" title="' + App.esc(c.course_name) + '">' + App.esc(c.course_code) + '</option>';
+    }).join('');
+    selEl.value = list.some(function (c) { return c.course_code === want; }) ? want : list[0].course_code;
+  }
+  var stuProg = document.getElementById('stuProg'), stuYear = document.getElementById('stuYear'), stuLetter = document.getElementById('stuLetter');
+
+  function sectionByName(name) { return sections.filter(function (x) { return x.section_name === name; })[0] || null; }
+
+  // Letter options for the picked program and year, with each section's size; a full one is
+  // disabled unless it is the student's own section.
+  function fillLetters(want) {
+    var year = stuYear.value;
+    stuProg.disabled = stuLetter.disabled = !year;
+    if (!year) { stuLetter.innerHTML = '<option value="">-</option>'; return; }
+    var own = editing ? editing.section_name : null, firstFree = null;
+    stuLetter.innerHTML = LETTERS.map(function (L) {
+      var name = stuProg.value + ' ' + year + L, x = sectionByName(name);
+      var full = x && x.student_count >= (x.max || SECTION_MAX) && name !== own;
+      if (!full && firstFree === null) firstFree = L;
+      var label = year + L + (x ? ' (' + x.student_count + '/' + (x.max || SECTION_MAX) + (full ? ', full' : '') + ')' : ' (new)');
+      return '<option value="' + L + '"' + (full ? ' disabled' : '') + '>' + App.esc(label) + '</option>';
+    }).join('');
+    var opt = want && stuLetter.querySelector('option[value="' + want + '"]:not([disabled])');
+    stuLetter.value = opt ? want : (firstFree || '');
+  }
+
+  // Fill the three dropdowns; sec = the student's current section row (or null).
+  function setSection(sec) {
+    fillPrograms(stuProg, sec ? sec.program : PROGRAM);
+    stuYear.innerHTML = '<option value="">No section</option>' + YEARS.map(function (y, i) {
+      return '<option value="' + (i + 1) + '">' + y + '</option>';
+    }).join('');
+    stuYear.value = sec ? String(sec.year_level) : '';
+    fillLetters(sec ? sec.section_name.slice(-1) : 'A');
+  }
+
+  function pickedSection() {
+    return stuYear.value && stuLetter.value ? stuProg.value + ' ' + stuYear.value + stuLetter.value : '';
+  }
+  stuYear.addEventListener('change', function () { fillLetters(stuLetter.value || 'A'); });
+  stuProg.addEventListener('change', function () { fillLetters(stuLetter.value); });
 
   function sectionOptions() {
     return sections.map(function (x) {
@@ -67,7 +122,8 @@
         return '<td title="' + App.esc(full.join('; ')) + '">' + (codes.length ? App.esc(codes.join(', ')) : '<span style="color:#888">None</span>') + '</td>';
       },
       function (s) {
-        return '<td class="actions"><button type="button" class="small" data-edit="' + App.esc(s.student_id) + '">Edit</button> ' +
+        return '<td class="actions"><a class="btn small" href="reports.php?student_id=' + encodeURIComponent(s.student_id) + '" title="Attendance history">History</a> ' +
+          '<button type="button" class="small" data-edit="' + App.esc(s.student_id) + '">Edit</button> ' +
           '<button type="button" class="small danger" data-del="' + App.esc(s.student_id) + '">Delete</button></td>';
       }
     ], 'No students found.');
@@ -123,9 +179,9 @@
   });
 
   // ---- section maker: the picked students go into new sections of at most 45 (api/sections/make.php)
-  var secDlg = document.getElementById('secDlg'), secTimer = null, secAsk = 0;
+  var secDlg = document.getElementById('secDlg'), secAsk = 0;
   function secBody(preview) {
-    return { program: document.getElementById('secProgram').value.trim().toUpperCase(),
+    return { program: document.getElementById('secProgram').value,
              year_level: parseInt(document.getElementById('secYear').value, 10),
              student_ids: pickedIds(), preview: preview };
   }
@@ -147,13 +203,12 @@
       btn.disabled = false;
     });
   }
-  function secLater() { clearTimeout(secTimer); secTimer = setTimeout(secPreview, 300); }
   document.getElementById('bulkSec').addEventListener('click', function () {
     document.getElementById('secTitle').textContent = 'Make sections for ' + pickedIds().length + ' student' + (pickedIds().length === 1 ? '' : 's');
     secDlg.showModal();
     secPreview();
   });
-  document.getElementById('secProgram').addEventListener('input', secLater);
+  document.getElementById('secProgram').addEventListener('change', secPreview);
   document.getElementById('secYear').addEventListener('change', secPreview);
   document.getElementById('secCancel').addEventListener('click', function () { secDlg.close(); });
   document.getElementById('secForm').addEventListener('submit', function (e) {
@@ -177,13 +232,12 @@
     document.getElementById('dlgTitle').textContent = editing ? 'Edit student' : 'Add student';
     form.student_id.readOnly = !!editing;
     document.getElementById('schedField').style.display = editing ? 'none' : '';
-    document.getElementById('secField').style.display = editing ? '' : 'none';
-    form.section_id.innerHTML = '<option value="">No section</option>' + sectionOptions();
+    setSection(editing && editing.section_id !== null
+      ? sections.filter(function (x) { return x.section_id === editing.section_id; })[0] || null : null);
     if (editing) {
       form.student_id.value = editing.student_id;
       form.student_name.value = editing.student_name;
       form.rfid_uid.value = editing.rfid_uid || '';
-      form.section_id.value = editing.section_id === null ? '' : String(editing.section_id);
     } else {
       document.getElementById('schedList').innerHTML = scheduleRows.length ? scheduleRows.map(function (s) {
         return '<label><input type="checkbox" name="sched" value="' + App.esc(s.schedule_id) + '"> ' + App.esc(App.scheduleLabel(s)) + '</label>';
@@ -199,6 +253,7 @@
     if (name.length < 2) return 'Enter the student\'s full name.';
     if (uid && !/^[0-9A-F]{4,50}$/.test(uid)) return 'RFID UID must be 4-50 hexadecimal characters (0-9, A-F), or left empty.';
     if (uid && uid === id) return BARCODE_IN_UID;
+    if (stuYear.value && !stuLetter.value) return 'Every section of that year is full: pick another year, or "No section".';
     return null;
   }
 
@@ -219,10 +274,10 @@
     var body = {
       student_id: parseInt(form.student_id.value.trim(), 10),
       student_name: form.student_name.value.trim(),
-      rfid_uid: form.rfid_uid.value.trim().toUpperCase()
+      rfid_uid: form.rfid_uid.value.trim().toUpperCase(),
+      section: pickedSection()
     };
     var path = 'students/update.php';
-    if (editing) body.section_id = form.section_id.value ? parseInt(form.section_id.value, 10) : null;
     if (!editing) {
       path = 'students/create.php';
       body.schedule_ids = Array.prototype.map.call(form.querySelectorAll('input[name=sched]:checked'), function (c) { return parseInt(c.value, 10); });

@@ -1,15 +1,32 @@
 /* Class sessions: start (sp_start_session), list, close (txn_close_session). */
 (function () {
   'use strict';
-  var sessions = [], schedules = [], byId = {};
+  var sessions = [], schedules = [], byId = {}, me = null;
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+  // Subject picker (App.fillSubjectSelect): an instructor sees the subjects assigned to them
+  // first, then the other instructors' subjects (to substitute). Admins see every subject.
   function fillSchedules() {
     var today = DAYS[new Date().getDay()];
     var all = document.getElementById('showAll').checked;
+    var sel = document.getElementById('schedule_id'), hint = document.getElementById('subjectHint');
     var list = schedules.filter(function (s) { return all || s.day === today; });
-    App.fillSelect('schedule_id', list, 'schedule_id', App.scheduleLabel,
-      list.length ? 'Select a schedule' : 'No schedules on ' + today + ' (tick "Show all days")');
+    var isInstr = me && me.role === 'instructor';
+    var shown = App.fillSubjectSelect(sel, list, me, list.length ? 'Select the subject you are teaching'
+      : 'No classes on ' + today + ' (tick "Show all days")', "Other teachers' subjects (as substitute)");
+    var mine = shown.mine;
+    var ownCount = isInstr ? schedules.filter(function (s) { return s.instructor_id === me.user_id; }).length : 0;
+    if (mine.length === 1) sel.value = String(mine[0].schedule_id); // only one class of mine today: pick it
+
+    var link = '<a href="' + App.ROOT + 'public/admin/schedules.php">My Subjects</a>';
+    if (isInstr && !ownCount) {
+      hint.innerHTML = 'No subject is assigned to you yet. Add the subjects you teach in ' + link +
+        ' (or ask an admin to assign them). You can still start another teacher\'s class as a substitute.';
+    } else if (isInstr && !mine.length && !all) {
+      hint.innerHTML = 'None of your subjects meet on ' + App.esc(today) + '. Tick "Show all days", or add one in ' + link + '.';
+    } else {
+      hint.innerHTML = '';
+    }
   }
 
   function load() {
@@ -41,13 +58,13 @@
       },
       function (s) { return '<td>' + App.esc(s.room) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.instructor_name) + '</td>'; },
-      function (s) { return '<td>' + App.tag(s.status) + '</td>'; },
+      function (s) { return '<td>' + App.tag(s.status) + (s.cancel_reason ? ' <span class="hint">' + App.esc(s.cancel_reason) + '</span>' : '') + '</td>'; },
       function (s) {
-        var id = encodeURIComponent(s.session_id), open = App.cap(s.status) === 'Open';
+        var id = encodeURIComponent(s.session_id), open = App.cap(s.status) === 'Open', cancelled = App.cap(s.status) === 'Cancelled';
         return '<td class="actions"><a class="btn small" href="attendance.php?session_id=' + id + '">Attendance</a> ' +
           (open ? '<a class="btn small" href="' + App.ROOT + 'kiosk/index.php">Kiosk</a> ' : '') +
           // Shown on closed sessions too: closing twice is refused by txn_close_session (ROLLBACK demo).
-          '<button type="button" class="small danger" data-close="' + App.esc(s.session_id) + '">Close</button></td>';
+          (cancelled ? '' : '<button type="button" class="small danger" data-close="' + App.esc(s.session_id) + '">Close</button>') + '</td>';
       }
     ], 'No sessions found.');
   }
@@ -55,7 +72,7 @@
   document.getElementById('startForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var id = document.getElementById('schedule_id').value;
-    if (!id) { App.showMsg('pageMsg', 'Select a schedule first.'); return; }
+    if (!id) { App.showMsg('pageMsg', 'Select the subject you are teaching first.'); return; }
     var body = { schedule_id: parseInt(id, 10) };
     if (document.getElementById('isExam').checked) {
       var v = function (k) { return document.getElementById(k).value.trim(); };
@@ -107,5 +124,5 @@
   document.getElementById('showAll').addEventListener('change', fillSchedules);
   document.getElementById('fStatus').addEventListener('change', render);
   document.getElementById('fDate').addEventListener('change', render);
-  App.requireUser().then(load);
+  App.requireUser().then(function (u) { me = u; load(); });
 })();

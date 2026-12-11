@@ -14,7 +14,7 @@ $manual  = kiosk_manual_enabled();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiosk | HCDC RFID Attendance</title>
-<link rel="stylesheet" href="../public/assets/css/style.css">
+<link rel="stylesheet" href="../public/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../public/assets/css/style.css') ?: 0 ?>">
 <link rel="stylesheet" href="../public/assets/css/kiosk.css">
 </head>
 <body class="kiosk" data-barcode="<?= $barcode ? '1' : '0' ?>">

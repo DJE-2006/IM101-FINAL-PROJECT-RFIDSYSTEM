@@ -13,17 +13,19 @@
 -- Used by: api/schedules/list.php (can_edit), save.php, delete.php,
 --          enroll.php.
 -- =====================================================================
-CREATE OR REPLACE FUNCTION fn_can_manage_schedule(p_user_id     INTEGER,
-                                                  p_schedule_id INTEGER)
+DROP FUNCTION IF EXISTS fn_can_manage_schedule;
+DELIMITER $$
+CREATE FUNCTION fn_can_manage_schedule(p_user_id     INT,
+                                       p_schedule_id INT)
 RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-AS $$
-    SELECT EXISTS (
+READS SQL DATA
+BEGIN
+    RETURN EXISTS (
         SELECT 1
           FROM app_user u
           JOIN schedule sch ON sch.schedule_id = p_schedule_id
          WHERE u.user_id = p_user_id
            AND (u.role = 'admin' OR sch.instructor_id = u.user_id)
     );
-$$;
+END$$
+DELIMITER ;

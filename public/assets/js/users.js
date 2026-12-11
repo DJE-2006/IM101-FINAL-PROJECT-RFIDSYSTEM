@@ -11,7 +11,11 @@
       App.fillTable('body', rows, [
         function (u) { return '<td>' + App.esc(u.user_id) + '</td>'; },
         function (u) { return '<td>' + App.esc(u.instructor_name) + '</td>'; },
-        function (u) { return '<td>' + App.esc(u.username) + '</td>'; },
+        function (u) {
+          return '<td>' + App.esc(u.username) + (u.locked_until
+            ? ' <span class="tag Absent" title="Locked after 5 wrong passwords until ' + App.esc(App.fmtDateTime ? App.fmtDateTime(u.locked_until) : u.locked_until) +
+              '. Edit and Save this user to unlock it now.">Locked</span>' : '') + '</td>';
+        },
         function (u) { return '<td>' + App.esc(u.role === 'admin' ? 'Administrator' : 'Instructor') + '</td>'; },
         function (u) {
           var self = me && String(me.user_id) === String(u.user_id);

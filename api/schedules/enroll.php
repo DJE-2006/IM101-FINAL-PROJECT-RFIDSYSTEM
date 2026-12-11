@@ -31,16 +31,19 @@ if ($mode === 'add' && !$ids) json_err('Select at least one student');
 $pdo = db();
 try {
     if ($ids) {
-        $st = $pdo->prepare('SELECT student_id FROM student WHERE student_id = ANY(?::int[])');
-        $st->execute(['{' . implode(',', $ids) . '}']);
+        $st = $pdo->prepare('SELECT student_id FROM student WHERE student_id IN (' . db_in($ids) . ')');
+        $st->execute(db_ids($ids));
         $unknown = array_diff($ids, array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)));
         if ($unknown) json_err('Unknown student ID(s): ' . implode(', ', array_slice($unknown, 0, 10)));
     }
     $pdo->beginTransaction();
     if ($mode === 'replace') $pdo->prepare('DELETE FROM student_schedule WHERE schedule_id = ?')->execute([$id]);
-    $ins = $pdo->prepare('INSERT INTO student_schedule (student_id, schedule_id) VALUES (?, ?) ON CONFLICT DO NOTHING');
+    // add only the ones not enrolled yet (the others are left as they are)
+    $ins = $pdo->prepare('INSERT INTO student_schedule (student_id, schedule_id)
+                          SELECT ?, ? FROM DUAL
+                           WHERE NOT EXISTS (SELECT 1 FROM student_schedule WHERE student_id = ? AND schedule_id = ?)');
     $added = 0;
-    foreach ($ids as $s) { $ins->execute([$s, $id]); $added += $ins->rowCount(); }
+    foreach ($ids as $s) { $ins->execute([$s, $id, $s, $id]); $added += $ins->rowCount(); }
     $pdo->commit();
 } catch (PDOException $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

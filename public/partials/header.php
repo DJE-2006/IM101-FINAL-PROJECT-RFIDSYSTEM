@@ -15,7 +15,7 @@ $depth = $depth ?? '../';
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= htmlspecialchars($title) ?> | HCDC RFID Attendance</title>
-<link rel="stylesheet" href="<?= $depth ?>assets/css/style.css">
+<link rel="stylesheet" href="<?= $depth ?>assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: 0 ?>">
 </head>
 <body data-page="<?= htmlspecialchars($page) ?>" data-roles="<?= htmlspecialchars($roles) ?>">
 <header class="topbar">

@@ -10,6 +10,55 @@
   var eDlg = document.getElementById('enrollDlg'), eForm = document.getElementById('enrollForm');
 
   function hhmm(t) { return String(t || '').slice(0, 5); }
+
+  // ---- subject picker: catalog of official HCDC subjects (api/catalog/list.php), course then subject
+  var courses = null, courseSubjects = {}, PROGRAM = 'BSIT';
+  var subjCourse = document.getElementById('subjCourse'), subjPick = document.getElementById('subjPick');
+  subjPick.addEventListener('change', function () { if (subjPick.value) App.showMsg('formMsg', ''); });   // clear "Pick the course..." once picked
+  function loadCourses() {
+    if (courses) return Promise.resolve(courses);
+    return App.api('catalog/list.php').then(function (r) {
+      courses = r.ok ? r.data.courses : [];
+      subjCourse.innerHTML = courses.map(function (c) {
+        return '<option value="' + App.esc(c.course_id) + '" title="' + App.esc(c.course_name) + '">' + App.esc(c.course_code + ' - ' + c.course_name) + '</option>';
+      }).join('');
+      return courses;
+    });
+  }
+  function loadSubjects(courseId) {
+    if (courseSubjects[courseId]) return Promise.resolve(courseSubjects[courseId]);
+    return App.api('catalog/list.php?course_id=' + encodeURIComponent(courseId)).then(function (r) {
+      return (courseSubjects[courseId] = r.ok ? r.data.subjects : []);
+    });
+  }
+  function termName(s) {
+    if (!s.year_level) return 'Subjects';
+    return ['', '1st', '2nd', '3rd', '4th', '5th'][s.year_level] + ' year' + (s.semester ? ', ' + (s.semester === 'Summer' ? 'Summer' : s.semester + ' semester') : '');
+  }
+  // Fill the subject dropdown for the chosen course; first = the first option's text ('' value).
+  function fillSubjects(want, first) {
+    var courseId = subjCourse.value;
+    subjPick.innerHTML = '<option value="">Loading...</option>';
+    return loadSubjects(courseId).then(function (list) {
+      if (subjCourse.value !== courseId) return;   // the course changed meanwhile
+      var html = '<option value="">' + App.esc(first) + '</option>', group = null;
+      list.forEach(function (s) {
+        var g = termName(s);
+        if (g !== group) { html += (group === null ? '' : '</optgroup>') + '<optgroup label="' + App.esc(g) + '">'; group = g; }
+        html += '<option value="' + App.esc(s.subject_id) + '">' + App.esc(s.label) + '</option>';
+      });
+      subjPick.innerHTML = html + (group === null ? '' : '</optgroup>');
+      subjPick.value = want && subjPick.querySelector('option[value="' + want + '"]') ? String(want) : '';
+    });
+  }
+  function firstText() {
+    return editing && !editing.subject_id ? 'Keep: ' + editing.subject_name + ' (not in the catalog)'
+         : editing ? 'Keep: ' + editing.subject_name : 'Pick a subject...';
+  }
+  subjCourse.addEventListener('change', function () {
+    try { localStorage.setItem('schedCourse', subjCourse.value); } catch (e) {}
+    fillSubjects(editing ? editing.subject_id : null, firstText());
+  });
   function isAdmin() { return me && me.role === 'admin'; }
 
   function load() {
@@ -53,7 +102,10 @@
     shown = list;
     var cols = [
       function (s) { return '<td>' + App.esc(s.schedule_id) + '</td>'; },
-      function (s) { return '<td>' + App.esc(s.subject_name) + '</td>'; },
+      function (s) {
+        return '<td>' + App.esc(s.subject_name) + (s.subject_id === null
+          ? ' <span class="tag Late" title="Typed before the catalog: Edit and pick the official subject">Not in catalog</span>' : '') + '</td>';
+      },
       function (s) { return '<td>' + App.esc(s.day) + '</td>'; },
       function (s) { return '<td>' + App.esc(App.fmtTime(s.start_time) + ' - ' + App.fmtTime(s.end_time)) + '</td>'; },
       function (s) { return '<td>' + App.esc(s.room) + '</td>'; },
@@ -120,8 +172,17 @@
     App.showMsg('formMsg', '');
     var noun = isAdmin() ? 'schedule' : 'subject';
     document.getElementById('dlgTitle').textContent = (editing ? 'Edit ' : 'Add ') + noun;
+    loadCourses().then(function () {
+      var saved = null;
+      try { saved = localStorage.getItem('schedCourse'); } catch (e) {}
+      var byCode = courses.filter(function (c) { return c.course_code === PROGRAM; })[0];
+      var pick = editing && editing.subject_courses && editing.subject_courses.length
+        ? (editing.subject_courses.indexOf(byCode && byCode.course_id) >= 0 ? byCode.course_id : editing.subject_courses[0])
+        : (saved && courses.some(function (c) { return String(c.course_id) === saved; }) ? saved : (byCode ? byCode.course_id : (courses[0] || {}).course_id));
+      if (pick !== undefined) subjCourse.value = String(pick);
+      return fillSubjects(editing ? editing.subject_id : null, firstText());
+    });
     if (editing) {
-      form.subject_name.value = editing.subject_name;
       form.day.value = editing.day;
       form.room.value = editing.room || '';
       form.start_time.value = hhmm(editing.start_time);
@@ -129,16 +190,17 @@
       form.instructor_id.value = editing.instructor_id || '';
     }
     dlg.showModal();
-    form.subject_name.focus();
+    subjCourse.focus();
   }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var b = {
-      subject_name: form.subject_name.value.trim(), day: form.day.value, room: form.room.value.trim(),
+      day: form.day.value, room: form.room.value.trim(),
       start_time: form.start_time.value, end_time: form.end_time.value
     };
-    if (b.subject_name.length < 2) { App.showMsg('formMsg', 'Enter the subject name.'); return; }
+    if (subjPick.value) b.subject_id = parseInt(subjPick.value, 10);
+    else if (!editing) { App.showMsg('formMsg', 'Pick the course, then the subject.'); return; }
     if (!b.start_time || !b.end_time) { App.showMsg('formMsg', 'Enter the start and end time.'); return; }
     if (b.end_time <= b.start_time) { App.showMsg('formMsg', 'End time must be later than the start time.'); return; }
     if (isAdmin() && form.instructor_id.value) b.instructor_id = parseInt(form.instructor_id.value, 10);

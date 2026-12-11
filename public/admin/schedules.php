@@ -31,7 +31,12 @@ require __DIR__ . '/../partials/header.php';
     <div class="dlg-head" id="dlgTitle">Add schedule</div>
     <div class="dlg-body">
       <div id="formMsg" class="msg" role="alert"></div>
-      <div class="field"><label for="subject_name">Subject</label><input id="subject_name" name="subject_name" required maxlength="100" placeholder="e.g. IM101 - Information Management"></div>
+      <div class="field"><label for="subjPick">Subject</label>
+        <div class="row" style="grid-template-columns:1fr">
+          <select id="subjCourse" aria-label="Course"></select>
+          <select id="subjPick" aria-label="Subject"></select>
+        </div>
+        <div class="hint" id="subjHint">Official HCDC subjects: pick the course, then the subject. The list is kept on the Courses &amp; Subjects page.</div></div>
       <div class="row">
         <div class="field"><label for="day">Day</label>
           <select id="day" name="day" required><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select>

@@ -41,6 +41,7 @@
   .title table { width: auto; }
   .title td { border: 0; color: #fff; font-size: 20px; padding: 3px 28px 3px 0; background: transparent !important; }
   .title td:first-child { color: #b9c7da; }
+  table.tight th, table.tight td { padding: 5px 9px; font-size: 14.5px; }
   .flow { display: flex; align-items: center; gap: 12px; margin: 18px 0 26px; }
   .flow .n { border: 2px solid #1f3a5f; padding: 12px 14px; font-size: 17px; text-align: center; min-width: 150px; background: #fff; }
   .flow .n b { display: block; font-size: 18px; color: #1f3a5f; }
@@ -103,14 +104,14 @@
     <div class="n"><b>RFID card</b>student taps</div><div class="a">&rarr;</div>
     <div class="n"><b>Reader</b>USB / ESP32 + RC522</div><div class="a">&rarr;</div>
     <div class="n"><b>Kiosk + Web app</b>PHP 8, JavaScript</div><div class="a">&rarr;</div>
-    <div class="n"><b>PostgreSQL</b>Supabase (cloud)</div>
+    <div class="n"><b>MySQL (MariaDB)</b>XAMPP + phpMyAdmin</div>
   </div>
   <div class="cols3">
     <div class="box"><h2>Students</h2><ul><li>Tap card to time in and time out</li><li>No card yet? Scan the barcode on the school ID</li><li>Status is set automatically: Present, Late (&gt;15 min) or Absent</li></ul></div>
-    <div class="box"><h2>Instructors</h2><ul><li>Add their own subjects and class lists</li><li>Start a class or an exam, close attendance</li><li>Watch attendance live, correct a record; reports</li></ul></div>
-    <div class="box"><h2>Administrator</h2><ul><li>Full CRUD: students and cards, schedules and enrollment, user accounts</li><li>Reports and activity log</li></ul></div>
+    <div class="box"><h2>Instructors</h2><ul><li>Add their own subjects and class lists</li><li>Start a class or an exam, close attendance</li><li>Watch attendance live; excuse an absence with a note; cancel a class (holiday, suspension)</li></ul></div>
+    <div class="box"><h2>Administrator</h2><ul><li>Full CRUD: students and cards, schedules and enrollment, user accounts</li><li>Reports, each student's history, activity log</li></ul></div>
   </div>
-  <p style="font-size:17px;margin-top:18px;color:#5a6472">Why Supabase: a free managed PostgreSQL database, so there is no server to buy or maintain. PostgreSQL is allowed by the project rules.</p>
+  <p style="font-size:17px;margin-top:18px;color:#5a6472">Why XAMPP: Apache, PHP and MySQL (MariaDB) in one free install on any PC; every trigger, procedure and function can be opened and run in phpMyAdmin.</p>
   <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>3</span></div>
 </section>
 
@@ -118,26 +119,27 @@
 <section class="slide" style="padding-top:40px"><div class="bar"></div>
   <div class="kicker">ERD walkthrough <span class="time">3 min</span></div>
   <img src="img/erd.png" alt="Final ERD" style="height:575px;display:block;margin:0 auto;border:1px solid #d0d4da">
-  <div class="foot"><span>8 tables &middot; 3NF &middot; crow's-foot notation &middot; student M:N schedule through STUDENT_SCHEDULE &middot; section 1:N student (max 45)</span><span>4</span></div>
+  <div class="foot"><span>11 tables &middot; 3NF &middot; student M:N schedule (STUDENT_SCHEDULE) &middot; course M:N subject (COURSE_SUBJECT) &middot; section 1:N student (max 45)</span><span>4</span></div>
 </section>
 
 <!-- 5. Changes -->
 <section class="slide"><div class="bar"></div>
   <div class="kicker">ERD walkthrough</div>
   <h1>Changes from the CC105 design</h1>
-  <table>
+  <table class="tight">
     <tr><th style="width:4%">#</th><th style="width:27%">CC105</th><th style="width:31%">IM101 (built)</th><th>Why</th></tr>
-    <tr><td>1</td><td>MySQL / Firebase</td><td>PostgreSQL on Supabase</td><td>Free managed database; allowed by the rules</td></tr>
-    <tr><td>2</td><td>Table USER</td><td>Table <code>app_user</code></td><td><code>user</code> is a reserved word in PostgreSQL</td></tr>
+    <tr><td>1</td><td>MySQL / Firebase</td><td>MySQL (MariaDB on XAMPP)</td><td>SQL triggers, procedures and transactions; runs on XAMPP, managed in phpMyAdmin</td></tr>
+    <tr><td>2</td><td>Table USER</td><td>Table <code>app_user</code></td><td><code>USER</code> is an SQL keyword (USER(), mysql.user)</td></tr>
     <tr><td>3</td><td>USER had two PKs (user_id, instructor_id)</td><td>Single PK <code>user_id</code></td><td>A table has one primary key; class_session.instructor_id now references user_id</td></tr>
     <tr><td>4</td><td>Status, role, day as free text</td><td>CHECK constraints (status, role, day, times, RFID format)</td><td>Invalid values are blocked by the database</td></tr>
-    <tr><td>5</td><td>No session status</td><td><code>class_session.status</code> open / closed</td><td>Taps only while class is open; absences finalized on close</td></tr>
+    <tr><td>5</td><td>No session status</td><td><code>class_session.status</code> open / closed / cancelled</td><td>Taps only while class is open; absences finalized on close; a cancelled class counts for nobody</td></tr>
     <tr><td>6</td><td>-</td><td>New table <code>audit_log</code></td><td>The "activity logs" promised in CC105 Security Risks</td></tr>
     <tr><td>7</td><td>-</td><td>UNIQUE (student_id, session_id), UNIQUE (schedule_id, session_date)</td><td>One record per student per class; one class meeting per day</td></tr>
     <tr><td>8</td><td>Index on User.instructor_id</td><td>Dropped</td><td>Column removed in change 3</td></tr>
     <tr><td>9</td><td>-</td><td><code>schedule.instructor_id</code> (SET NULL)</td><td>Instructors manage the subjects they handle</td></tr>
     <tr><td>10</td><td>-</td><td>Exam columns on <code>class_session</code></td><td>An exam can have its own name, time and room</td></tr>
     <tr><td>11</td><td>-</td><td><code>rfid_uid</code> optional; <code>attendance.time_in_method</code></td><td>No card yet: check in with the ID barcode, marked "ID scan"</td></tr>
+    <tr><td>12</td><td>Present / Late / Absent only</td><td>Status <code>Excused</code> + <code>remarks</code>; login lockout columns</td><td>A medical certificate is not an absence; 5 wrong passwords lock the account 15 min</td></tr>
   </table>
   <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>5</span></div>
 </section>
@@ -170,7 +172,7 @@
       <h2 style="margin-top:14px">Indexes</h2>
       <ul style="font-size:18px">
         <li>Unique B-tree index on every primary key</li>
-        <li>18 non-key indexes, e.g. student_name, attendance status / time_in, schedule day, session_date (29 in all)</li>
+        <li>23 non-key indexes, e.g. student_name, attendance status / time_in, schedule day, session_date (42 in all)</li>
       </ul>
     </div>
   </div>
@@ -191,8 +193,8 @@
         <tr><td>4</td><td>Log in as instructor <b>mreyes</b>, start today's class (or an exam)</td></tr>
         <tr><td>5</td><td>Kiosk: tap cards &rarr; Present / Late; scan an ID; tap again &rarr; time-out</td></tr>
         <tr><td>6</td><td>Attendance screen updates live</td></tr>
-        <tr><td>7</td><td>Close attendance &rarr; non-tappers become Absent</td></tr>
-        <tr><td>8</td><td>Reports: rate per student, at-risk flag, CSV / print</td></tr>
+        <tr><td>7</td><td>Excuse one absence with a note; close attendance &rarr; non-tappers become Absent</td></tr>
+        <tr><td>8</td><td>Reports: rate per student, at-risk flag, a student's history, CSV / print</td></tr>
       </table>
     </div>
     <div>
@@ -200,7 +202,7 @@
       <div class="cap">Kiosk: a card not enrolled in the selected class is rolled back; enrolled cards are timed in.</div>
     </div>
   </div>
-  <div class="foot"><span>Logins: admin / admin123 &middot; mreyes / instructor123 &middot; demo cards A1B2C3D4, B2C3D4E5, C3D4E5F6, D4E5F6A7</span><span>7</span></div>
+  <div class="foot"><span>Start: double-click run.bat &middot; admin / admin123 &middot; mreyes / instructor123 &middot; cards A1B2C3D4, B2C3D4E5, C3D4E5F6, D4E5F6A7</span><span>7</span></div>
 </section>
 
 <!-- 8. 12 objects overview -->
@@ -248,11 +250,11 @@
   <h1>3 stored procedures</h1>
   <div class="cols3">
     <div class="box"><h2>sp_start_session(schedule_id, instructor_id, &hellip;exam)</h2>
-      <ul><li>User must be an instructor or admin</li><li>Schedule must exist and have enrolled students</li><li>Only one session per class per day; a closed one cannot reopen</li><li>Exam: needs a name; own time and room optional</li></ul></div>
+      <ul><li>User must be an instructor or admin</li><li>Schedule must exist and have enrolled students</li><li>Only one session per class per day; a closed or cancelled one cannot reopen</li><li>Exam: needs a name; own time and room optional</li></ul></div>
     <div class="box"><h2>sp_process_rfid_tap(credential, session_id, method)</h2>
       <ul><li>Card UID (RFID) or ID number (BARCODE)</li><li>Unknown card or ID &rarr; logged and rejected</li><li>First tap &rarr; <b>CALL txn_record_time_in</b></li><li>Tap within 1 minute &rarr; ignored</li><li>Later tap &rarr; time-out</li></ul></div>
     <div class="box"><h2>sp_attendance_report(schedule_id, from, to)</h2>
-      <ul><li>Validates schedule and date range</li><li>Opens a cursor: present, late, absent, minutes late per student</li><li>Rate from fn_attendance_rate; below 80% flagged</li></ul></div>
+      <ul><li>Validates schedule and date range</li><li>Returns one row per student: present, late, absent, excused, minutes late</li><li>Rate from fn_attendance_rate; below 80% flagged</li></ul></div>
   </div>
   <div class="foot"><span>RFID Attendance Monitoring System &middot; PRX Solid</span><span>10</span></div>
 </section>
@@ -263,9 +265,9 @@
   <h1>3 triggers: rules enforced automatically</h1>
   <div class="cols3">
     <div class="box"><h2>trg_attendance_before_insert</h2><p><b>BEFORE INSERT</b> on attendance</p>
-      <ul><li>Session must exist and be open</li><li>Student must be enrolled in that class</li><li>Date copied from the session</li><li>Status: no time-in = Absent, else fn_is_late decides Present / Late</li><li>Records RFID or BARCODE</li></ul></div>
+      <ul><li>Session must exist and be open (not closed or cancelled)</li><li>Student must be enrolled in that class</li><li>Date copied from the session</li><li>Status: no time-in = Absent, else fn_is_late decides Present / Late</li><li>Records RFID or BARCODE</li></ul></div>
     <div class="box"><h2>trg_attendance_before_update</h2><p><b>BEFORE UPDATE</b> on attendance</p>
-      <ul><li>Date and session cannot change</li><li>Recorded time-out cannot be overwritten</li><li>Time-out not before time-in</li><li>Absent clears times; new time-in recomputes status</li></ul></div>
+      <ul><li>Date and session cannot change</li><li>Recorded time-out cannot be overwritten</li><li>Time-out not before time-in</li><li>Absent clears times; Excused keeps them; new time-in recomputes status</li></ul></div>
     <div class="box"><h2>trg_student_after_update</h2><p><b>AFTER UPDATE</b> on student</p>
       <ul><li>RFID card or name changed &rarr; row written to audit_log</li><li>Traces lost or replaced cards (CC105 security risk: card misuse)</li><li>Shown on the Activity Log screen</li></ul></div>
   </div>
@@ -283,7 +285,7 @@
       <div class="box" style="margin-bottom:14px"><h2>fn_is_late(session_id, time_in, grace = 15) &rarr; BOOLEAN</h2>
         <p>Late when the tap is more than 15 minutes after the start time, or the exam start on an exam day. Used by both attendance triggers.</p></div>
       <div class="box"><h2>fn_attendance_rate(student, schedule, from, to) &rarr; NUMERIC</h2>
-        <p>(Present + Late) / closed sessions &times; 100. Report "Attendance rate" and at-risk flag.</p></div>
+        <p>(Present + Late) / (closed sessions &minus; Excused) &times; 100. Report "Attendance rate" and at-risk flag.</p></div>
     </div>
     <div><img class="shot" src="img/report.png" alt="Attendance report"><div class="cap">Reports screen: sp_attendance_report with fn_attendance_rate</div></div>
   </div>
@@ -296,7 +298,7 @@
   <h1>Thank you</h1>
   <div class="sub">Questions are welcome. Every member can explain any of the 12 objects.</div>
   <table>
-    <tr><td>Stack</td><td>PHP 8 &middot; JavaScript &middot; PostgreSQL on Supabase &middot; USB / ESP32 RC522 reader</td></tr>
+    <tr><td>Stack</td><td>PHP 8 &middot; JavaScript &middot; MySQL (MariaDB) on XAMPP &middot; USB / ESP32 RC522 reader</td></tr>
     <tr><td>Objects</td><td>3 transactions &middot; 3 procedures &middot; 3 triggers &middot; 3 functions</td></tr>
     <tr><td>Group</td><td>PRX Solid &middot; BSIT 2A &middot; Holy Cross of Davao College</td></tr>
   </table>

@@ -1,0 +1,127 @@
+1
+00:00:00,300 --> 00:00:04,900
+RFID Attendance Monitoring System: a walkthrough of the working app.
+
+2
+00:00:05,011 --> 00:00:14,718
+This is our RFID Attendance Monitoring System for Holy Cross of Davao College: the real app and its 12 database objects, on a test copy of the database.
+
+3
+00:00:14,918 --> 00:00:22,024
+An instructor logs in. Each account has a role: Admin or Instructor. Passwords are stored as bcrypt hashes.
+
+4
+00:00:22,224 --> 00:00:27,075
+Before class, the instructor opens Class Sessions to start today's session.
+
+5
+00:00:27,275 --> 00:00:35,381
+GE105 Purposive Communication starts at 10:59 AM. Starting it calls the stored procedure sp_start_session.
+
+6
+00:00:35,581 --> 00:00:41,578
+We also start PE3, which started at 10:30 AM, so we can show a late student.
+
+7
+00:00:41,778 --> 00:00:49,345
+Now the kiosk. Opening it from a staff account activates this device, so only trusted kiosks can record taps.
+
+8
+00:00:49,545 --> 00:00:58,323
+The kiosk is set to the GE105 classroom. A student taps an RFID card. The reader sends the card UID like a keyboard.
+
+9
+00:00:58,523 --> 00:01:07,952
+sp_process_rfid_tap finds the student, txn_record_time_in saves the row, and a trigger calls fn_is_late. Result: PRESENT.
+
+10
+00:01:08,152 --> 00:01:13,113
+Another student taps in on time. Each tap shows in Recent check-ins.
+
+11
+00:01:13,313 --> 00:01:19,878
+Now the PE3 kiosk. Class started at 10:30 AM, and the grace period is 15 minutes.
+
+12
+00:01:20,078 --> 00:01:26,776
+This student is more than 15 minutes late, so the trigger marks the record LATE and shows the minutes late.
+
+13
+00:01:26,976 --> 00:01:33,048
+An unregistered card is refused. Nothing is saved, and the student is told to see the instructor.
+
+14
+00:01:33,248 --> 00:01:39,373
+Back on the instructor side, the Attendance page updates live every 5 seconds.
+
+15
+00:01:39,423 --> 00:01:46,672
+GE105 shows both students as Present, with their time in.
+
+16
+00:01:46,722 --> 00:01:53,493
+PE3 shows the late student. The Min. late column is computed by the function fn_minutes_late.
+
+17
+00:01:53,693 --> 00:01:59,247
+When class ends, the student taps again. The second tap records the TIME OUT.
+
+18
+00:01:59,447 --> 00:02:05,562
+The update trigger trg_attendance_before_update checks that time out comes after time in.
+
+19
+00:02:05,762 --> 00:02:17,659
+The instructor closes the session. txn_close_session marks everyone who did not tap as ABSENT, then COMMITs.
+
+20
+00:02:17,709 --> 00:02:26,002
+Closing it a second time is refused: the transaction runs ROLLBACK, so no data changes.
+
+21
+00:02:26,052 --> 00:02:34,359
+The final GE105 list: Present, Timed out, and Absent for students who never tapped.
+
+22
+00:02:34,409 --> 00:02:42,533
+Next, the Admin account. Admins manage students, schedules, users and reports.
+
+23
+00:02:42,583 --> 00:02:50,930
+Registering a student runs txn_register_student. First we try a card that already belongs to someone.
+
+24
+00:02:50,980 --> 00:02:57,126
+The card is taken, so the transaction does a ROLLBACK. No half-saved student is left behind.
+
+25
+00:02:57,326 --> 00:03:04,724
+With a new card, every step succeeds and the transaction COMMITs: student and class enrolment are saved together.
+
+26
+00:03:04,774 --> 00:03:12,727
+If a student loses their card, the admin edits the card UID.
+
+27
+00:03:12,777 --> 00:03:20,309
+The trigger trg_student_after_update writes the card change to the Activity Log automatically.
+
+28
+00:03:20,359 --> 00:03:29,323
+Finally, the attendance report. It calls sp_attendance_report and fn_attendance_rate.
+
+29
+00:03:29,373 --> 00:03:37,228
+Each student gets present, late and absent counts and an attendance rate. Students below 80% are flagged at risk.
+
+30
+00:03:37,428 --> 00:03:41,164
+The report can be exported as CSV or printed.
+
+31
+00:03:41,214 --> 00:03:48,739
+The dashboard sums it up. That is the full flow: tap, record, detect late, close, and report.
+
+32
+00:03:48,939 --> 00:03:53,665
+Thank you. Prepared by PRX Solid, BSIT 2A.

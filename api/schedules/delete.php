@@ -11,10 +11,11 @@ require_schedule_access($me, $id);
 $pdo = db();
 try {
     $pdo->beginTransaction();
-    $st = $pdo->prepare('DELETE FROM schedule WHERE schedule_id = ? RETURNING subject_name');
+    $st = $pdo->prepare('SELECT subject_name FROM schedule WHERE schedule_id = ? FOR UPDATE');
     $st->execute([$id]);
     $name = $st->fetchColumn();
     if ($name === false) { $pdo->rollBack(); json_err('Schedule not found', 404); }
+    $pdo->prepare('DELETE FROM schedule WHERE schedule_id = ?')->execute([$id]);
     $pdo->prepare("INSERT INTO audit_log (table_name, action, details) VALUES ('schedule', 'DELETED', ?)")
         ->execute([mb_substr("Subject $id $name deleted by user {$me['user_id']}", 0, 255)]);
     $pdo->commit();

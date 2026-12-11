@@ -1,14 +1,13 @@
 <?php
-// Copy this file to config.php and fill in your Supabase connection.
-// Supabase dashboard -> Project -> Connect -> "Session pooler" (IPv4 friendly).
-// Example host: aws-0-ap-southeast-1.pooler.supabase.com, port 5432,
-// user: postgres.<project-ref>, database: postgres.
-define('DB_HOST', getenv('DB_HOST') ?: 'aws-0-ap-southeast-1.pooler.supabase.com');
-define('DB_PORT', getenv('DB_PORT') ?: '5432');
-define('DB_NAME', getenv('DB_NAME') ?: 'postgres');
-define('DB_USER', getenv('DB_USER') ?: 'postgres.your-project-ref');
-define('DB_PASS', getenv('DB_PASS') ?: 'your-database-password');
-define('DB_SSLMODE', getenv('DB_SSLMODE') ?: 'require');   // 'disable' for a local Postgres
+// Copy this file to config.php. The values below are XAMPP's MySQL (MariaDB) defaults:
+// user root with no password on 127.0.0.1:3306. Create the database first by importing
+// database/IM101_PRXSolid_Database.sql in phpMyAdmin (http://localhost/phpmyadmin).
+// With your own MariaDB user (recommended), put its name and password here.
+define('DB_HOST', getenv('DB_HOST') ?: '127.0.0.1');
+define('DB_PORT', getenv('DB_PORT') ?: '3306');
+define('DB_NAME', getenv('DB_NAME') ?: 'rfid_attendance_system');
+define('DB_USER', getenv('DB_USER') ?: 'root');
+define('DB_PASS', getenv('DB_PASS') ?: '');
 // Kiosk security (see includes/kiosk.php). Make your own random values, e.g.
 //   php -r "echo bin2hex(random_bytes(32));"   (KIOSK_SECRET, 64 characters)
 //   php -r "echo bin2hex(random_bytes(16));"   (KIOSK_DEVICE_KEY, 32 characters)
@@ -25,4 +24,6 @@ define('KIOSK_MANUAL_ID', filter_var(getenv('KIOSK_MANUAL_ID') ?: 'true', FILTER
 // One-click demo accounts on the login page (they use the seed passwords).
 // Turn off (false) before real use: anyone who opens the page could log in as admin.
 define('DEMO_LOGIN', filter_var(getenv('DEMO_LOGIN') ?: 'true', FILTER_VALIDATE_BOOLEAN));
+// Staff are logged out after this many minutes without activity (0 = never).
+define('IDLE_TIMEOUT_MINUTES', (int)(getenv('IDLE_TIMEOUT_MINUTES') ?: 30));
 date_default_timezone_set('Asia/Manila');

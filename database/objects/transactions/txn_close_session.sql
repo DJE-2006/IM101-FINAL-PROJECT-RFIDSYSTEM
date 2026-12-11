@@ -1,7 +1,7 @@
 -- =====================================================================
 -- TRANSACTION 3: txn_close_session
 -- CC105 Transaction Map: CLASS SESSION MANAGEMENT (end of class).
--- All or nothing:
+-- All or nothing (START TRANSACTION ... COMMIT / ROLLBACK):
 --   1. Lock the session row and check it is open and that the user may
 --      manage it (fn_can_manage_session: the instructor who started it,
 --      the instructor who handles the subject now, or an admin)
@@ -14,40 +14,53 @@
 -- (absences recorded but session still open, or the reverse).
 -- Called from: api/sessions/close.php ("Close Session" button).
 -- Demo rollback: an instructor tries to close another instructor's
---                session, or a session that is already closed.
+--   session, or a session that is already closed:
+--   CALL txn_close_session(1, 3, @r); SELECT @r;
 -- =====================================================================
-CREATE OR REPLACE PROCEDURE txn_close_session(
-    p_session_id   INTEGER,
-    p_user_id      INTEGER,
-    INOUT p_result TEXT DEFAULT NULL)
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_error       TEXT;
-    v_status      VARCHAR(10);
-    v_end_time    TIME;
-    v_absent      INTEGER := 0;
-    v_auto_out    INTEGER := 0;
+DROP PROCEDURE IF EXISTS txn_close_session;
+DELIMITER $$
+CREATE PROCEDURE txn_close_session(
+    IN  p_session_id INT,
+    IN  p_user_id    INT,
+    OUT p_result     TEXT)
+    MODIFIES SQL DATA
 BEGIN
-    BEGIN
-        -- class end time, or the exam's own end time on an exam day
-        SELECT cs.status, coalesce(cs.exam_end, sch.end_time)
+    DECLARE v_errno    INT DEFAULT NULL;
+    DECLARE v_error    TEXT DEFAULT NULL;
+    DECLARE v_status   VARCHAR(10) DEFAULT NULL;
+    DECLARE v_end_time TIME;
+    DECLARE v_absent   INT DEFAULT 0;
+    DECLARE v_auto_out INT DEFAULT 0;
+    DECLARE v_msg      VARCHAR(255);
+
+    START TRANSACTION;
+    body: BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+            GET DIAGNOSTICS CONDITION 1 v_errno = MYSQL_ERRNO, v_error = MESSAGE_TEXT;
+        DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_status = NULL;
+
+        -- 1. class end time, or the exam's own end time on an exam day
+        SELECT cs.status, COALESCE(cs.exam_end, sch.end_time)
           INTO v_status, v_end_time
           FROM class_session cs
           JOIN schedule sch ON sch.schedule_id = cs.schedule_id
          WHERE cs.session_id = p_session_id
-           FOR UPDATE OF cs;
+           FOR UPDATE;
 
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'Class session % does not exist', p_session_id;
+        IF v_status IS NULL THEN
+            SET v_msg = CONCAT('Class session ', COALESCE(p_session_id, 'NULL'), ' does not exist');
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
         END IF;
 
         IF NOT fn_can_manage_session(p_user_id, p_session_id) THEN
-            RAISE EXCEPTION 'Only the assigned instructor or an admin can close this session';
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only the assigned instructor or an admin can close this session';
         END IF;
 
-        IF v_status = 'closed' THEN
-            RAISE EXCEPTION 'Class session % is already closed', p_session_id;
+        IF v_status <> 'open' THEN
+            SET v_msg = CONCAT('Class session ', p_session_id,
+                               IF(v_status = 'cancelled', ' was cancelled, so nobody is marked absent',
+                                  ' is already closed'));
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
         END IF;
 
         -- 2. students who never tapped become Absent
@@ -59,7 +72,7 @@ BEGIN
            AND NOT EXISTS (SELECT 1 FROM attendance a
                             WHERE a.session_id = p_session_id
                               AND a.student_id = ss.student_id);
-        GET DIAGNOSTICS v_absent = ROW_COUNT;
+        SET v_absent = ROW_COUNT();
 
         -- 3. students who forgot to tap out get the class end time
         UPDATE attendance
@@ -67,7 +80,7 @@ BEGIN
          WHERE session_id = p_session_id
            AND time_in IS NOT NULL
            AND time_out IS NULL;
-        GET DIAGNOSTICS v_auto_out = ROW_COUNT;
+        SET v_auto_out = ROW_COUNT();
 
         -- 4. close the session
         UPDATE class_session SET status = 'closed' WHERE session_id = p_session_id;
@@ -75,20 +88,17 @@ BEGIN
         -- 5. log it
         INSERT INTO audit_log (table_name, action, details)
         VALUES ('class_session', 'CLOSED',
-                format('Session %s closed by user %s: %s absent, %s auto time-out',
-                       p_session_id, p_user_id, v_absent, v_auto_out));
-    EXCEPTION
-        WHEN OTHERS THEN
-            v_error := SQLERRM;
-    END;
+                CONCAT('Session ', p_session_id, ' closed by user ', p_user_id, ': ',
+                       v_absent, ' absent, ', v_auto_out, ' auto time-out'));
+    END body;
 
-    IF v_error IS NULL THEN
+    IF v_errno IS NULL THEN
         COMMIT;
-        p_result := format('COMMIT: session %s closed, %s marked absent, %s auto time-out',
-                           p_session_id, v_absent, v_auto_out);
+        SET p_result = CONCAT('COMMIT: session ', p_session_id, ' closed, ', v_absent,
+                              ' marked absent, ', v_auto_out, ' auto time-out');
     ELSE
         ROLLBACK;
-        p_result := 'ROLLBACK: ' || v_error;
+        SET p_result = CONCAT('ROLLBACK: ', v_error);
     END IF;
-END;
-$$;
+END$$
+DELIMITER ;

@@ -2,19 +2,34 @@
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
-// POST {student_id, student_name, rfid_uid?, schedule_ids[]?, section_id?} -> UPDATE (fires trg_student_after_update)
+require_once __DIR__ . '/../../includes/sections.php';
+require_once __DIR__ . '/../../includes/catalog.php';
+// POST {student_id, student_name, rfid_uid?, schedule_ids[]?, section? | section_id?} -> UPDATE (fires trg_student_after_update)
 // Empty rfid_uid removes the card (lost card); a UID given later assigns one.
-// section_id, when sent: the student's section (null = none). A full section (45) is
-// refused by trg_student_section_limit; a move is logged in audit_log.
+// section, when sent: the section as typed on the student form, e.g. "1A" (BSIT 1A) or
+// "BSCS 2B"; empty = no section. A section that does not exist yet is made.
+// section_id, when sent instead: an existing section's id (null = none).
+// A full section (45) is refused by trg_student_section_limit; a move is logged in audit_log.
 require_method('POST');
 require_role('admin');
 $id   = int_in('student_id');
 $name = str_in('student_name', 100);
 $uid  = rfid_uid_in($id);
 $sched = input()['schedule_ids'] ?? null;
-$setSection = array_key_exists('section_id', input());
-$section = $setSection ? int_in('section_id', false) : null;
+$typed = array_key_exists('section', input());
+$setSection = $typed || array_key_exists('section_id', input());
+$section = (!$typed && $setSection) ? int_in('section_id', false) : null;
+$sec = null;
+if ($typed) {
+    $secText = str_in('section', 20, false);
+    if ($secText !== null && ($sec = section_parse($secText)) === null) {
+        json_err('Section must be the year and the letter, e.g. 1A (1st year, section A), or with the program, e.g. BSCS 2B');
+    }
+}
 $pdo = db();
+if ($sec !== null && !catalog_course_exists($pdo, $sec[0])) {
+    json_err("Program {$sec[0]} is not in the catalog. Pick a program from the list.", 404);
+}
 if ($section !== null) {
     $st = $pdo->prepare('SELECT 1 FROM section WHERE section_id = ?');
     $st->execute([$section]);
@@ -25,12 +40,13 @@ try {
     $st = $pdo->prepare('UPDATE student SET student_name = ?, rfid_uid = ? WHERE student_id = ?');
     $st->execute([$name, $uid, $id]);
     if ($st->rowCount() === 0) { $pdo->rollBack(); json_err('Student not found', 404); }
+    if ($sec !== null) $section = section_get_or_create($pdo, $sec, (int)current_user()['user_id']);
     if ($setSection) {
         $st = $pdo->prepare('SELECT sec.section_name FROM student s LEFT JOIN section sec ON sec.section_id = s.section_id
                               WHERE s.student_id = ?');
         $st->execute([$id]);
         $was = $st->fetchColumn();
-        $st = $pdo->prepare('UPDATE student SET section_id = ?::int WHERE student_id = ? AND section_id IS DISTINCT FROM ?::int');
+        $st = $pdo->prepare('UPDATE student SET section_id = ? WHERE student_id = ? AND NOT (section_id <=> ?)');
         $st->execute([$section, $id, $section]);
         if ($st->rowCount() > 0) {
             $now = null;

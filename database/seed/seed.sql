@@ -3,7 +3,7 @@
 -- Passwords: admins = admin123, instructors = instructor123 (bcrypt)
 -- itinstructor (user 11) is the IT demo instructor: handles all 11 subjects
 -- =====================================================================
-SET TIME ZONE 'Asia/Manila';
+SET time_zone = '+08:00';
 
 INSERT INTO app_user (username, password, role, instructor_name) VALUES
 ('admin',     '$2y$12$SP2qHNNjN4cps7irFEtLkej25rxlySKhc/FIWAArJA3x.T3BnP.V6', 'admin',      'System Administrator'),
@@ -34,7 +34,10 @@ INSERT INTO student (student_id, student_name, rfid_uid) VALUES
 
 -- the 12 sample students form one block, BSIT 2A (at most 45 per section)
 INSERT INTO section (section_name, program, year_level) VALUES ('BSIT 2A', 'BSIT', 2);
-UPDATE student SET section_id = (SELECT section_id FROM section WHERE section_name = 'BSIT 2A');
+-- (the section id is looked up first: MariaDB does not let the section-limit
+--  trigger lock table section while the same statement reads it)
+SET @bsit2a = (SELECT section_id FROM section WHERE section_name = 'BSIT 2A');
+UPDATE student SET section_id = @bsit2a;
 
 -- instructor_id = the instructor who handles the subject: the IT demo instructor (user 11)
 INSERT INTO schedule (subject_name, day, start_time, end_time, room, instructor_id) VALUES
@@ -76,7 +79,7 @@ INSERT INTO class_session (schedule_id, session_date, instructor_id, status) VAL
 -- trg_attendance_before_insert sets date and Present/Late automatically
 INSERT INTO attendance (student_id, session_id, time_in, time_out)
 SELECT ss.student_id, cs.session_id,
-       sch.start_time + make_interval(mins => ((ss.student_id::bigint * 7 + cs.session_id * 3) % 25)::int - 5),
+       ADDTIME(sch.start_time, SEC_TO_TIME((((ss.student_id * 7 + cs.session_id * 3) % 25) - 5) * 60)),
        sch.end_time
   FROM class_session cs
   JOIN schedule sch        ON sch.schedule_id = cs.schedule_id

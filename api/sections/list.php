@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../includes/sections.php';
 require_role('admin', 'instructor');
 try {
     $rows = db()->query('SELECT sec.section_id, sec.section_name, sec.program, sec.year_level,
-                                count(s.student_id)::int AS student_count
+                                count(s.student_id) AS student_count
                            FROM section sec LEFT JOIN student s ON s.section_id = sec.section_id
                           GROUP BY sec.section_id
                           ORDER BY sec.program, sec.year_level, sec.section_name')->fetchAll();

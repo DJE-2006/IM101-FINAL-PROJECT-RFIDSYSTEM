@@ -59,3 +59,49 @@ function section_letters(PDO $pdo, string $program, int $year, int $count): ?arr
     for ($i = 0; $i < $count; $i++) $letters[] = chr(ord('A') + $used + $i);
     return $letters;
 }
+
+// The program a section gets when only the year and letter are typed ("1A" -> BSIT 1A).
+const SECTION_PROGRAM = 'BSIT';
+
+// Section typed on the student form: the year (1-5) and the section letter, e.g. "1A"
+// = 1st year, section A, or with the program in front, e.g. "BSCS 2B". Case and spaces
+// do not matter. Returns [program, year, letter, section_name], or null if it is not
+// a section.
+function section_parse(string $text): ?array
+{
+    if (!preg_match('/^\s*(?:([A-Za-z]{2,10})\s*)?([1-5])\s*([A-Za-z])\s*$/', $text, $m)) return null;
+    $program = $m[1] !== '' ? strtoupper($m[1]) : SECTION_PROGRAM;
+    $year = (int)$m[2];
+    $letter = strtoupper($m[3]);
+    return [$program, $year, $letter, "$program $year$letter"];
+}
+
+// The id of a parsed section, made if it does not exist yet (call inside a transaction;
+// a new section is logged in audit_log).
+function section_get_or_create(PDO $pdo, array $sec, int $userId): int
+{
+    [$program, $year, , $name] = $sec;
+    $find = $pdo->prepare('SELECT section_id FROM section WHERE section_name = ?');
+    $find->execute([$name]);
+    $id = $find->fetchColumn();
+    if ($id !== false) return (int)$id;
+    try {
+        $pdo->prepare('INSERT INTO section (section_name, program, year_level) VALUES (?, ?, ?)')->execute([$name, $program, $year]);
+    } catch (PDOException $e) {
+        if ((int)($e->errorInfo[1] ?? 0) !== 1062) throw $e;   // another admin made it just now
+        $find->execute([$name]);
+        return (int)$find->fetchColumn();
+    }
+    $id = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO audit_log (table_name, action, details) VALUES ('section', 'CREATED', ?)")
+        ->execute([mb_substr("Section $name made on the student form by user $userId", 0, 255)]);
+    return $id;
+}
+
+// Number of students in a section, by name (0 if it does not exist).
+function section_members(PDO $pdo, string $name): int
+{
+    $st = $pdo->prepare('SELECT count(*) FROM student s JOIN section sec ON sec.section_id = s.section_id WHERE sec.section_name = ?');
+    $st->execute([$name]);
+    return (int)$st->fetchColumn();
+}

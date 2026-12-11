@@ -3,3 +3,5 @@ submission/*.zip
 .DS_Store
 __pycache__/
 docs/cv.txt
+backups/
+.runport

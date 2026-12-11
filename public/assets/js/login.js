@@ -8,6 +8,11 @@
     window.location.href = App.ROOT + (role === 'admin' ? 'public/admin/dashboard.php' : 'public/instructor/dashboard.php');
   }
 
+  // Sent here after being idle too long (includes/auth.php): say why.
+  if (/[?&]idle=1\b/.test(location.search)) {
+    App.showMsg('loginMsg', 'You were logged out after a while without activity. Please log in again.', 'ok');
+  }
+
   // Already logged in? Skip the form.
   App.api('auth/me.php', { allow401: true }).then(function (res) {
     if (res.ok && res.data && res.data.role) go(res.data.role);

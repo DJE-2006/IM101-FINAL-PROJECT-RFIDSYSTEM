@@ -9,12 +9,13 @@ require __DIR__ . '/../partials/header.php';
 <div class="panel no-print">
   <h2>Start a session for today</h2>
   <form id="startForm" class="toolbar" novalidate>
-    <div class="field"><label for="schedule_id">Schedule</label><select id="schedule_id" required style="min-width:340px"></select></div>
+    <div class="field"><label for="schedule_id">Subject you are teaching</label><select id="schedule_id" required style="min-width:340px" aria-describedby="subjectHint"></select></div>
     <div class="field"><label style="font-weight:normal;display:flex;gap:6px;align-items:center;padding-bottom:6px">
       <input type="checkbox" id="showAll" style="width:auto"> Show all days</label></div>
     <div class="field"><label style="font-weight:normal;display:flex;gap:6px;align-items:center;padding-bottom:6px">
       <input type="checkbox" id="isExam" style="width:auto"> Exam day</label></div>
     <button type="submit" class="primary" id="startBtn">Start session</button>
+    <div class="hint" id="subjectHint" style="flex-basis:100%;color:#666;font-size:12px"></div>
     <div class="exam-fields" id="examFields" style="flex-basis:100%" hidden>
       <div class="field"><label for="exam_label">Exam</label>
         <input id="exam_label" list="examNames" maxlength="50" placeholder="e.g. Midterm exam" style="min-width:200px">
@@ -26,12 +27,12 @@ require __DIR__ . '/../partials/header.php';
         Late (more than 15 minutes) is counted from the exam start, and students who forget to tap out get the exam end time.</div>
     </div>
   </form>
-  <div class="hint" style="color:#666;font-size:12px">Calls sp_start_session. Only one session per schedule per day. Tick "Exam day" for a prelim, midterm or final exam.</div>
+  <div class="hint" style="color:#666;font-size:12px">Calls sp_start_session. Only one session per subject class per day. Tick "Exam day" for a prelim, midterm or final exam.</div>
 </div>
 <div class="panel">
   <div class="toolbar">
     <div class="field"><label for="fStatus">Status</label>
-      <select id="fStatus"><option value="">All</option><option value="open">Open</option><option value="closed">Closed</option></select></div>
+      <select id="fStatus"><option value="">All</option><option value="open">Open</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option></select></div>
     <div class="field"><label for="fDate">Date</label><input id="fDate" type="date"></div>
   </div>
   <div class="table-wrap"><table>

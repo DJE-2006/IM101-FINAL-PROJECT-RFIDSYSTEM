@@ -45,9 +45,8 @@ if ($method === 'BARCODE') {
 }
 $session = int_in('session_id', false);   // optional: kiosk set to one classroom session
 try {
-    $st = db()->prepare('CALL sp_process_rfid_tap(?, ?::int, ?, NULL)');
-    $st->execute([$credential, $session, $method]);
-    $r = json_decode($st->fetchColumn(), true);
+    $out = db_call('CALL sp_process_rfid_tap(?, ?, ?, @p_result)', [$credential, $session, $method]);
+    $r = json_decode((string)$out['p_result'], true);
 } catch (PDOException $e) { json_err(db_error($e), 500); }
 if (!$r['ok']) json_err($r['message'], 200, $r);
 json_ok($r, $r['message']);

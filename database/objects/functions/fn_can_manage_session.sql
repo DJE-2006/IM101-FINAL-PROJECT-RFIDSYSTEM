@@ -19,13 +19,14 @@
 --          api/attendance/list.php, api/attendance/update.php
 --          (through require_session_access in includes/auth.php).
 -- =====================================================================
-CREATE OR REPLACE FUNCTION fn_can_manage_session(p_user_id    INTEGER,
-                                                 p_session_id INTEGER)
+DROP FUNCTION IF EXISTS fn_can_manage_session;
+DELIMITER $$
+CREATE FUNCTION fn_can_manage_session(p_user_id    INT,
+                                      p_session_id INT)
 RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-AS $$
-    SELECT EXISTS (
+READS SQL DATA
+BEGIN
+    RETURN EXISTS (
         SELECT 1
           FROM app_user u
           JOIN class_session cs ON cs.session_id = p_session_id
@@ -35,4 +36,5 @@ AS $$
                 OR cs.instructor_id = u.user_id
                 OR (u.role = 'instructor' AND sch.instructor_id = u.user_id))
     );
-$$;
+END$$
+DELIMITER ;

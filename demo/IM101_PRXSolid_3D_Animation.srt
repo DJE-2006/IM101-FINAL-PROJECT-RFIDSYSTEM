@@ -1,0 +1,79 @@
+1
+00:00:00,300 --> 00:00:04,900
+How the RFID Attendance Monitoring System works, from card tap to dashboard.
+
+2
+00:00:05,000 --> 00:00:09,950
+A student arrives at class and taps their school RFID card on the reader.
+
+3
+00:00:10,000 --> 00:00:14,950
+The RC522 reader powers the card's chip by radio and reads its unique ID, the card UID.
+
+4
+00:00:15,000 --> 00:00:21,950
+The UID travels over SPI wires to the ESP32 microcontroller.
+
+5
+00:00:22,000 --> 00:00:27,950
+The ESP32 sends the UID over Wi-Fi to the PHP web server, with a secret device key so only trusted readers are accepted.
+
+6
+00:00:28,000 --> 00:00:32,950
+In the classroom, a USB reader can also type the UID straight into the kiosk page. The server path is the same.
+
+7
+00:00:33,000 --> 00:00:37,950
+The server calls the stored procedure sp_process_rfid_tap in the PostgreSQL database.
+
+8
+00:00:38,000 --> 00:00:43,450
+First, the procedure finds the student by card UID and finds the open class session.
+
+9
+00:00:43,500 --> 00:00:47,450
+Next, the transaction txn_record_time_in saves the time in. If anything fails, it rolls back.
+
+10
+00:00:47,500 --> 00:00:51,450
+The BEFORE INSERT trigger fires automatically on the new attendance row.
+
+11
+00:00:51,500 --> 00:00:56,950
+The trigger calls fn_is_late, which sets the status to Present or Late. The row is saved.
+
+12
+00:00:57,000 --> 00:01:00,950
+The rule: a student is late when they tap more than 15 minutes after the class starts.
+
+13
+00:01:01,000 --> 00:01:04,950
+Tap at 8:05: Present. Tap at 8:22: Late, by 22 minutes.
+
+14
+00:01:05,000 --> 00:01:08,450
+The result goes back to the kiosk in about a second.
+
+15
+00:01:08,500 --> 00:01:11,950
+The student sees their name, time in and status on the kiosk screen.
+
+16
+00:01:12,000 --> 00:01:15,450
+The instructor's Attendance page updates live.
+
+17
+00:01:15,500 --> 00:01:18,950
+When the instructor closes the session, txn_close_session marks students who never tapped as Absent.
+
+18
+00:01:19,000 --> 00:01:22,950
+Reports use sp_attendance_report and fn_attendance_rate. Students below 80% are flagged at risk.
+
+19
+00:01:23,000 --> 00:01:31,750
+Card, reader, ESP32, server, database, dashboard: one tap gives a complete attendance record.
+
+20
+00:01:32,300 --> 00:01:36,900
+Thank you. Prepared by PRX Solid, BSIT 2A.

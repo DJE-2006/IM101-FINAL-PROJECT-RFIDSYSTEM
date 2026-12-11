@@ -27,20 +27,27 @@ p.sub { margin: 0 0 16px; color: var(--muted); }
 
 /* Top bar */
 .topbar {
-  display: flex; align-items: center; gap: 20px;
+  display: flex; align-items: center; gap: 16px;
   background: var(--navy); color: #fff;
   padding: 0 20px; min-height: 48px; flex-wrap: wrap;
 }
 .topbar .brand { font-weight: bold; white-space: nowrap; }
 .topbar nav { display: flex; flex-wrap: wrap; flex: 1; }
 .topbar nav a {
-  color: #dbe4f0; text-decoration: none; padding: 14px 10px; display: block;
+  color: #dbe4f0; text-decoration: none; padding: 14px 6px; display: block;
 }
 .topbar nav a:hover { color: #fff; background: var(--navy-dark); }
 .topbar nav a.active { color: #fff; background: var(--navy-dark); border-bottom: 3px solid #fff; padding-bottom: 11px; }
 .userbox { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .userbox .role { color: #b9c7da; }
 .userbox button { background: transparent; color: #fff; border-color: #8ea3bf; }
+/* Laptop screens: the admin's 11 menu links fit on one line down to about 1280 px wide */
+@media (max-width: 1440px) {
+  .topbar { gap: 12px; }
+  .topbar nav a { padding: 14px 4px; font-size: 13px; }
+  .topbar nav a.active { padding-bottom: 11px; }
+  .userbox { gap: 8px; }
+}
 
 .container { max-width: 1150px; margin: 20px auto; padding: 0 20px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -56,6 +63,9 @@ p.sub { margin: 0 0 16px; color: var(--muted); }
 .stat .value { font-size: 24px; font-weight: bold; margin-top: 2px; }
 
 /* Buttons and inputs */
+/* the hidden attribute always wins (buttons and fields below set their own display) */
+[hidden] { display: none !important; }
+
 button, .btn {
   font: inherit; padding: 6px 12px; border: 1px solid #9aa3ae; background: #fff;
   color: var(--text); cursor: pointer; border-radius: 3px; text-decoration: none; display: inline-block;
@@ -101,6 +111,8 @@ td.empty { text-align: center; color: var(--muted); padding: 18px; }
 .tag.Late { color: var(--warn); border-color: #e2c77c; background: #fdf7e6; }
 .tag.Absent { color: var(--bad); border-color: #e3a8a2; background: #fdf0ee; }
 .tag.Closed { color: #555; border-color: #c5c9cf; background: #f1f2f4; }
+.tag.Excused { color: #1f5f8b; border-color: #9cc3df; background: #eef6fc; }
+.tag.Cancelled { color: #6d4c8c; border-color: #c8b3dc; background: #f5f0fa; }
 .tag.Barcode, .tag.NoCard { color: #3d4f7a; border-color: #b4c0dc; background: #eef1f8; font-weight: normal; }
 .tag.Exam { color: #6b3d00; border-color: #e0b070; background: #fff3e0; }
 
